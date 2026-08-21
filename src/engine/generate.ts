@@ -1,6 +1,7 @@
 import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameSpec, FrameModel, Member, Joint, MachiningOp, PanelItem, PanelMaterial, MountItem, AccessoryItem, PanelListItem, PartOp, CenterColumnType } from './types';
 import { validateFrame } from './validate';
+import { assertShaftCapability, buildShaftLayers, addShaftPanels, addShaftCasters, type ShaftCtx } from './topology/shaft';
 
 /**
  * 确定性生成器（M2）：参数 → 正交工作台框架构件图。
@@ -179,19 +180,17 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     if (Math.abs(sum - 1) > 0.01) throw new Error(`分区宽度占比和应为 1，实际 ${sum.toFixed(2)}`);
   }
 
-  // 光轴体系能力边界：分区/抽屉需要 T 槽固定中柱与轨道，圆棒无法实现 → 阻断；软能力诚实降级
-  if (isShaft) {
-    if (partitions || Math.floor(spec.drawerCount ?? 0) > 0) {
-      throw new Error('光轴体系不支持分区中柱/抽屉（圆棒无T槽，轨道与中柱无法固定），请改用铝型材');
-    }
-    const drop: string[] = [];
-    if (spec.backPanel !== 'none' || spec.leftPanel !== 'none' || spec.rightPanel !== 'none') drop.push('侧围板');
-    if (spec.doorPanel && spec.doorPanel !== 'none') drop.push('门板');
-    if (spec.brace) drop.push('背面斜撑');
-    if (spec.ledStrip) drop.push('LED灯条');
-    if (spec.mobility === 'leveling-feet') drop.push('调平地脚(仅支持万向轮/落地)');
-    if (drop.length) warnings.push(`光轴体系暂不支持：${drop.join('、')}（圆棒无T槽可固定），已忽略`);
-  }
+  // 光轴体系（topology/shaft.ts）：能力边界阻断/降级 + 层轨/板材/脚轮分派共用 ctx
+  const shaftCtx = (): ShaftCtx => ({
+    spec, W, D, H, s, secId: sec.id, shaftStack, shelfLevels,
+    xLeft, xRight, zBack, zFront, postAt, panelSpec: PANEL_SPEC,
+    addMember: (m) => { add(m); return `m-${n}`; },
+    addJoint,
+    nextPanelId: () => `pn-${++pn}`,
+    nextMountId: () => `mt-${++mtn}`,
+    panels, mounts, accessories,
+  });
+  if (isShaft) assertShaftCapability(spec, !!partitions, warnings);
 
   // 中柱分区（工具柜/异构柜）：在框架内部加立柱，将内腔分列
   // 变高立柱（锚点①实证 810外/775中）：顶梁通长架中柱顶，中柱高 = H − 顶板厚 − 梁高
@@ -264,30 +263,6 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     }
   };
 
-  // 光轴层（错层搭接，案例实证）：X轴横轨贴柱内侧切向（偏一个杆径），Z轴横轨高一个杆径错层避角部相撞；每个轨×柱交叩点 = 1 十字夹
-  const addShaftLayer = (y: number) => {
-    for (const zPost of [zBack, zFront]) {
-      const zRail = zPost - Math.sign(zPost) * s;
-      add({ role: 'beam-x', sectionId: sec.id, length: W, position: [0, y, zRail], axis: 'x' });
-      const beamId = `m-${n}`;
-      for (const outward of [1, -1] as const) {
-        const px = outward * (W / 2 - s / 2);
-        addJoint({ position: [px, y, (zPost + zRail) / 2], beamAxis: 'x', outward, ySide: 1,
-          beamMemberId: beamId, postMemberId: postAt.get(`${px},${zPost}`)! });
-      }
-    }
-    for (const xPost of [xLeft, xRight]) {
-      const xRail = xPost - Math.sign(xPost) * s;
-      add({ role: 'beam-z', sectionId: sec.id, length: D, position: [xRail, y + s, 0], axis: 'z' });
-      const beamId = `m-${n}`;
-      for (const outward of [1, -1] as const) {
-        const pz = outward * (D / 2 - s / 2);
-        addJoint({ position: [(xPost + xRail) / 2, y + s, pz], beamAxis: 'z', outward, ySide: 1,
-          beamMemberId: beamId, postMemberId: postAt.get(`${xPost},${pz}`)! });
-      }
-    }
-  };
-
   if (spec.scene === 'workbench' && isPureDesk) {
     addRectLayer(H - s / 2, D);
     // 桌下底撑（2026-08-21 人体工学裁决）：后长撑 + 左右侧短撑，正面完全开放——
@@ -331,8 +306,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     for (const y of shelfLevels.slice(1)) addRectLayer(y, upperOuterDepth, upperCenterZ);
     addRectLayer(H - s / 2, upperOuterDepth, upperCenterZ);
   } else if (isShaft) {
-    // 光轴小推车：底层轨贴柱底 + 隔层 + 顶层轨齐柱顶（Z轨顶=柱顶）
-    for (const ly of [shaftStack + s / 2, ...shelfLevels, H - 3 * s / 2]) addShaftLayer(ly);
+    buildShaftLayers(shaftCtx());
   } else {
     const topY = H - s / 2;
     for (const y of levels) {
@@ -588,27 +562,8 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     }
   }
 
-  // 光轴体系板材：搁在双轨上（重力定位+防滑垫，零打孔，案例：藤编篮搁轨）
-  const addShaftPanel = (material: PanelMaterial, layerY: number, label: string) => {
-    if (material === 'none') return;
-    const ps = PANEL_SPEC[material];
-    const pw = W - 2 * s - 4;   // 避开角柱
-    const pd = D - 2 * s - 4;
-    if (pw <= 0 || pd <= 0) return;
-    const topY = layerY + 3 * s / 2;   // Z轨上表面
-    const panelId = `pn-${++pn}`;
-    panels.push({ id: panelId, material, size: [pw, pd, ps.thickness], boxSize: [pw, ps.thickness, pd],
-      position: [0, topY + ps.thickness / 2, 0], mode: 'shelf-overlap',
-      mountNote: `${label}(搁轨式)：搁在双横轨上，重力定位+防滑硬胶垫（光轴体系零打孔）`, holes: [] });
-    mounts.push({ id: `mt-${++mtn}`, targetType: 'panel', targetId: panelId, method: 'shelf-support',
-      note: '搁在双横轨上（重力+防滑垫，免固定件）', fasteners: [],
-      points: [[-pw / 2, topY, -pd / 2], [pw / 2, topY, -pd / 2], [-pw / 2, topY, pd / 2], [pw / 2, topY, pd / 2]] });
-  };
-  if (isShaft) {
-    addShaftPanel(spec.bottomPanel, shaftStack + s / 2, '底层板');
-    for (const ly of shelfLevels) addShaftPanel(spec.shelfPanel, ly, '隔板');
-    addShaftPanel(spec.topPanel, H - 3 * s / 2, '顶层板');
-  }
+  // 光轴体系板材：搁轨零打孔（topology/shaft.ts）
+  if (isShaft) addShaftPanels(shaftCtx());
 
   if (!isPureDesk && !isShaft) addPanel(spec.topPanel, H - centerTopPanelT, true, spec.scene === 'workbench'
     ? { depthRatio: upperDepthRatio, align: 'back' }
@@ -837,29 +792,8 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
       });
     }
   }
-  // 光轴脚轮（案例：钢丝绳接线器夹柱底 + M10万向轮，堆叠 130 = 总高−最长光轴）：免攻牙
-  if (spec.mobility === 'caster' && isShaft) {
-    let an = 0;
-    for (const [key, postId] of postAt) {
-      const [x, z] = key.split(',').map(Number);
-      const cpId = `ac-cp-${an + 1}`;
-      accessories.push({ id: cpId, kind: 'shaft-coupler', sku: 'shaft-coupler-8', position: [x, shaftStack - 33, z], weightKg: 0.05, boxSize: [16, 66, 16] });
-      const accId = `ac-${++an}`;
-      accessories.push({ id: accId, kind: 'caster', sku: 'caster-stem-m10-38', position: [x, 25, z], weightKg: 0.25 });
-      mounts.push({
-        id: `mt-${++mtn}`, targetType: 'accessory', targetId: accId,
-        method: 'caster-stem', note: `钢丝绳接线器夹持立柱(${postId})底端 + M10万向轮拧入（光轴体系免攻牙）`,
-        fasteners: [{ sku: 'shaft-coupler-8', qty: 1 }, { sku: 'caster-stem-m10-38', qty: 1 }],
-        points: [[x, shaftStack, z]],
-      });
-      mounts.push({
-        id: `mt-${++mtn}`, targetType: 'accessory', targetId: cpId,
-        method: 'caster-stem', note: '接线器两颗顶丝锁紧柱底（计价已计入脚轮 Mount）',
-        fasteners: [],
-        points: [[x, shaftStack - 33, z]],
-      });
-    }
-  }
+  // 光轴脚轮：接线器+M10轮免攻牙（topology/shaft.ts）
+  if (spec.mobility === 'caster' && isShaft) addShaftCasters(shaftCtx());
 
   // 端面盖板（真实产品必装：防尘+美观+安全）：外露柱顶端面敲入
   // 外露 = 柱顶无 overlay 顶板覆盖且非变高中柱（被通长梁压住）
