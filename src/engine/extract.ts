@@ -6,6 +6,8 @@
 
 export interface Extraction {
   productType: string;
+  /** 材料体系：铝型材（默认）/ 光轴（圆钢+十字夹持，小推车体系） */
+  materialSystem?: 'aluminum' | 'shaft' | 'unknown' | string;
   dimensions: { width: number | null; depth: number | null; height: number | null; unit: string };
   load: { totalKg: number | null; type: 'distributed' | 'concentrated' | 'unknown'; description: string };
   scene: string;
@@ -43,10 +45,12 @@ const SYSTEM_PROMPT = `你是一位资深机械结构工程师，负责把用户
 14. budgetSensitivity：用户说出预算金额或"便宜/性价比"→ high；"要好的/不差钱"→ low；未提→ unknown。预算金额写入 _assumptions（如"预算1000元"）
 15. panels.material 只能取枚举值；遇到枚举外材料（海洋板/PVC/金属网等）填 "other" 并在 _assumptions 记录原词，禁止归入相近枚举。例外：提到“挂架/挂钩/挂工具/洞洞板”功能的立面（侧板/背板）= pegboard（洞洞板是挂架功能的标准实现）
 16. panels 数量词展开：用户提到带数量的抽屉/门/板材（如"5个抽屉"、"两个门"、"三块侧板"），必须在 panels 数组中输出对应数量的条目（每条一个对象；Schema 无数值/qty 字段，不能合并为一条）。"5个抽屉"→ 5 条 {"material":"wood","position":"drawer"}。注意区分："X层"一般指搁板层数→只填 layers: X；但"X层抽屉柜/抽屉塔"的"层"=抽屉个数→应展开为 X 条 drawer 条目（position: "drawer"）。"X个抽屉/门/侧板"始终展开到 panels 数组。⚠ 展开抽屉到 panels 时禁止同时填 layers（避免 shelfCount 与 drawerCount 双重计数）；只有真正的搁板层数才填 layers
+17. 小推车/餐车/夹缝置物车/移动收纳车 = productType "cart"（推车隐含移动需求，mobility 未另说明时填 caster）。materialSystem 判定：用户提到光轴/圆钢/圆棒/不锈钢杆 = "shaft"；提到铝型材/2020/3030/4040 = "aluminum"；未提 = "unknown"（cart 未提材料时后端默认光轴体系）。光轴体系不支持抽屉/门/分区，若用户同时要求应写入 _missing 提醒确认
 
 Schema：
 {
-  "productType": "workbench | shelf | cabinet | frame | enclosure | other",
+  "productType": "workbench | shelf | cabinet | frame | enclosure | cart | other",
+  "materialSystem": "aluminum | shaft | unknown",
   "dimensions": { "width": null, "depth": null, "height": null, "unit": "mm" },
   "load": { "totalKg": null, "type": "distributed | concentrated | unknown", "description": "" },
   "scene": "diy-furniture | industrial-rack | workbench | automation | precision | optical | aquarium | child | outdoor | unknown",

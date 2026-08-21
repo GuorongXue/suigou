@@ -50,22 +50,36 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
 
   const highRisk = HIGH_RISK_SCENES.includes(ex.scene) || riskFlags.length > 0;
 
+  // 材料体系（随构/21 案例7）：显式说光轴/圆钢 → shaft；小推车未提材料默认光轴（案例原型）
+  const isShaftSystem = ex.materialSystem === 'shaft'
+    || (ex.productType === 'cart' && ex.materialSystem !== 'aluminum');
+
   let loadKg = ex.load?.totalKg ?? null;
   if (loadKg == null) {
-    loadKg = 30;
-    assumptions.push('载荷未明确，按 30kg 保守假设');
-    // 追问策略：安全优先——高风险场景强制问载荷
-    questions.push(highRisk
-      ? '⚠ 高风险场景必须确认：架子上实际会放多重的东西（kg）？'
-      : '架子大概要承重多少公斤？（影响选型，默认按 30kg 算）');
+    if (isShaftSystem) {
+      loadKg = 10;
+      assumptions.push('光轴小推车载荷未明确，按篮筐级轻载 10kg 假设（体系刚度限制，重载请改铝型材）');
+    } else {
+      loadKg = 30;
+      assumptions.push('载荷未明确，按 30kg 保守假设');
+      // 追问策略：安全优先——高风险场景强制问载荷
+      questions.push(highRisk
+        ? '⚠ 高风险场景必须确认：架子上实际会放多重的东西（kg）？'
+        : '架子大概要承重多少公斤？（影响选型，默认按 30kg 算）');
+    }
   }
   const loadType = ex.load?.type === 'concentrated' ? 'concentrated' : 'distributed';
   if (ex.load?.type === 'unknown') assumptions.push('载荷分布不明，按均布假设');
 
   const mobility: FrameSpec['mobility'] = (ex.mobility === 'caster' || ex.mobility === 'leveling-feet')
-    ? ex.mobility : 'fixed';
+    ? ex.mobility
+    : (isShaftSystem && ex.mobility === 'unknown') ? 'caster' : 'fixed';
   if (ex.mobility === 'unknown') {
-    questions.push('底部怎么放？移动（脚轮，按 2.5 倍冲击设计）/ 调平（地脚，用于不平地面）/ 直接落地固定？');
+    if (isShaftSystem) {
+      assumptions.push('小推车默认万向轮（钢丝绳接线器转 M10，总高=最长光轴+13cm，案例实证）');
+    } else {
+      questions.push('底部怎么放？移动（脚轮，按 2.5 倍冲击设计）/ 调平（地脚，用于不平地面）/ 直接落地固定？');
+    }
   }
 
   const scene: FrameSpec['scene'] = ex.productType === 'workbench'
@@ -84,6 +98,7 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
   // archetype 判定：真实物件档位来自 knowledge/archetypes.yaml
   const hasDrawers = (ex.panels?.some((p) => p.position === 'drawer') ?? false);
   const archetype = scene === 'workbench' ? 'computer-desk'
+    : isShaftSystem || ex.productType === 'cart' ? 'utility-cart'
     : ex.scene === 'aquarium' ? 'aquarium-stand'
     : ex.productType === 'shelf' ? 'storage-rack'
     : ex.productType === 'cabinet' && hasDrawers ? 'drawer-tower'
@@ -136,27 +151,37 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
     }
   }
 
-  // 选型引擎定截面（固定点：梁长=总尺寸−2×截面尺寸，截面越大净跨越小，迭代至收敛）
-  const secSel = selectSectionFixedPoint({
-    width,
-    depth,
-    loadKg,
-    loadType,
-    highRisk,
-    vibration: ex.environment?.vibration ?? false,
-    precision: ex.stiffnessNeed === 'high',
-  });
-  const sectionId = kb.sections.some((s) => s.section.id === secSel.use) ? secSel.use : 'eu-3030';
-  assumptions.push(`截面选型：${sectionId}（${secSel.ruleIds.join('+')}，${secSel.rationale}）`);
+  // 选型引擎定截面（固定点：梁长=总尺寸−2×截面尺寸，截面越大净跨越小，迭代至收敛）；光轴体系直指
+  let sectionId: string;
+  let connectorId: string;
+  if (isShaftSystem) {
+    sectionId = 'shaft-8';
+    connectorId = 'cross-clamp-8';
+    assumptions.push(ex.materialSystem === 'shaft'
+      ? '材料体系：8mm 光轴+十字夹持连接（用户指定，零打孔零攻牙）'
+      : '小推车默认光轴体系（8mm 镀铬圆钢+十字夹持，案例实证）；如需更大承载可改铝型材');
+  } else {
+    const secSel = selectSectionFixedPoint({
+      width,
+      depth,
+      loadKg,
+      loadType,
+      highRisk,
+      vibration: ex.environment?.vibration ?? false,
+      precision: ex.stiffnessNeed === 'high',
+    });
+    sectionId = kb.sections.some((s) => s.section.id === secSel.use) ? secSel.use : 'eu-3030';
+    assumptions.push(`截面选型：${sectionId}（${secSel.ruleIds.join('+')}，${secSel.rationale}）`);
 
-  const connSel = selectConnector({
-    joint: 'corner-90',
-    load: loadKg > 60 ? 'heavy' : 'light',
-    hiddenRequired: ex.appearance?.hiddenConnectorsPreferred ?? false,
-    mobility,
-  });
-  let connectorId = kb.connectors.some((c) => c.connector.id === connSel.use) ? connSel.use : 'corner-bracket-30';
-  assumptions.push(`连接选型：${connectorId}（${connSel.ruleIds.join('+')}，${connSel.rationale}）`);
+    const connSel = selectConnector({
+      joint: 'corner-90',
+      load: loadKg > 60 ? 'heavy' : 'light',
+      hiddenRequired: ex.appearance?.hiddenConnectorsPreferred ?? false,
+      mobility,
+    });
+    connectorId = kb.connectors.some((c) => c.connector.id === connSel.use) ? connSel.use : 'corner-bracket-30';
+    assumptions.push(`连接选型：${connectorId}（${connSel.ruleIds.join('+')}，${connSel.rationale}）`);
+  }
   // 兼容回退（M5 req-008）：截面升级后若连接件不适配，改用该截面兼容的最强主承重件
   const secDef = kb.sections.find((s) => s.section.id === sectionId)!.section;
   const connDef = kb.connectors.find((c) => c.connector.id === connectorId)?.connector;
@@ -305,6 +330,12 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
     if (leftPanel === 'none') { leftPanel = 'wood'; added.push('左侧板'); }
     if (rightPanel === 'none') { rightPanel = 'wood'; added.push('右侧板'); }
     if (added.length) assumptions.push(`柜体封闭语义：自动补齐 ${added.join('/')}（木板），带门柜子四周围板`);
+  }
+  // 光轴体系能力裁剪（圆棒无T槽，诚实降级绝不静默丢弃）：抽屉/门/分区
+  if (isShaftSystem) {
+    if (drawerCountFinal > 0) { unsupported.push(`抽屉×${drawerCountFinal}（光轴体系无轨道固定面，需改铝型材）`); drawerCountFinal = 0; }
+    if (centerColumn) { unsupported.push('分区中柱（光轴体系不支持）'); centerColumn = undefined; }
+    if (doorPanel !== 'none') { unsupported.push('门板（光轴体系无合页固定槽）'); doorPanel = 'none'; }
   }
   const shelfCount = drawerCountFinal > 0 ? 0
     : (ex.layers != null ? Math.max(0, Math.min(4, ex.layers - 1)) : 1);
