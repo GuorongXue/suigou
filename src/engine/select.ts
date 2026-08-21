@@ -1,13 +1,24 @@
 /**
  * 选型建议引擎（M3）：selection.yaml / connection.yaml 行家 verified 规则的正向推荐。
- * 阈值与 validate.ts 同源（数据源 knowledge/rules/*.yaml）。
+ * 档位表与 validate.ts val-001 同源（selection.yaml engine，经 designCase.ts 装载）。
  */
 import type { KnowledgeBase } from '../knowledge/types';
+import { getSelectionEngine, type SelectionEngine } from './designCase';
 
-const SERIES_ORDER = ['eu-2020', 'eu-3030', 'eu-4040-s8'];
-const SECTION_SIZE: Record<string, number> = { 'eu-2020': 20, 'eu-3030': 30, 'eu-4040-s8': 40 };
-const upgradeSeries = (id: string) =>
-  SERIES_ORDER[Math.min(SERIES_ORDER.indexOf(id) + 1, SERIES_ORDER.length - 1)];
+const upgradeSeries = (engine: SelectionEngine, id: string) => {
+  const i = engine.seriesOrder.indexOf(id);
+  if (i < 0) return id;   // 升级链外体系（如光轴）不升级
+  return engine.seriesOrder[Math.min(i + 1, engine.seriesOrder.length - 1)];
+};
+
+/** sel-001~003 文案（ruleId → 人读依据，与 selection.yaml rationale 同源语义） */
+const RULE_TEXT: Record<string, string> = {
+  'sel-001': '短跨轻载，2020定位轻型框架',
+  'sel-001b': '长跨极轻载，2020可用',
+  'sel-002': '行家闭眼边界1000@50均布',
+  'sel-002b': '中跨中载主力系列',
+  'sel-003': '4040核心优势是刚度更大挠度更小',
+};
 
 /** 截面对应的最强主承重连接件（跨截面失配回退，intent 与 UI 同源）；
  * 强度并列时偏好隐藏式内置（真实案例：2020 整柜用内置角槽承重） */
@@ -37,31 +48,34 @@ export function selectSectionFixedPoint(inp: {
   highRisk?: boolean;
   vibration?: boolean;
   precision?: boolean;
-}): SelectResult {
+}, kb: KnowledgeBase): SelectResult {
   const { width, depth, loadKg, loadType, highRisk, vibration, precision } = inp;
+  const engine = getSelectionEngine(kb);
+  const topSeries = engine.seriesOrder[engine.seriesOrder.length - 1];
 
   if (vibration || precision) {
-    const use = 'eu-4040-s8';
     if (highRisk) {
-      return { use, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小；高风险场景已是最高截面' };
+      return { use: topSeries, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小；高风险场景已是最高截面' };
     }
-    return { use, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小' };
+    return { use: topSeries, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小' };
   }
 
   const maxWD = Math.max(width, depth);
   const conc = loadType === 'concentrated';
 
-  for (const id of SERIES_ORDER) {
-    const span = maxWD - 2 * SECTION_SIZE[id];
+  for (const id of engine.seriesOrder) {
+    const size = kb.sections.find((s) => s.section.id === id)?.section.size[0];
+    if (size == null) continue;
+    const span = maxWD - 2 * size;
     if (span <= 0) continue;
-    const r = selectSection({ span, loadKg, loadType, highRisk: false, vibration: false, precision: false });
-    if (SERIES_ORDER.indexOf(r.use) <= SERIES_ORDER.indexOf(id)) {
+    const r = selectSection({ span, loadKg, loadType, highRisk: false, vibration: false, precision: false }, kb);
+    if (engine.seriesOrder.indexOf(r.use) <= engine.seriesOrder.indexOf(id)) {
       let use = id;
       let rationale = r.use === id ? r.rationale
         : `${id} 可承受其真实净跨约 ${Math.round(span)}mm（${loadKg}kg ${conc ? '集中' : '均布'}）`;
       const ruleIds = r.use === id ? [...r.ruleIds] : [];
       if (highRisk) {
-        const upgraded = upgradeSeries(use);
+        const upgraded = upgradeSeries(engine, use);
         if (upgraded !== use) {
           use = upgraded;
           ruleIds.push('sel-004');
@@ -72,8 +86,7 @@ export function selectSectionFixedPoint(inp: {
     }
   }
 
-  const use = 'eu-4040-s8';
-  return { use, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小' };
+  return { use: topSeries, ruleIds: ['sel-003'], rationale: '4040 刚度更大挠度更小' };
 }
 
 export interface SectionSelectInput {
@@ -92,38 +105,41 @@ export interface SelectResult {
   rationale: string;
 }
 
-export function selectSection(inp: SectionSelectInput): SelectResult {
+export function selectSection(inp: SectionSelectInput, kb: KnowledgeBase): SelectResult {
+  const engine = getSelectionEngine(kb);
+  const topSeries = engine.seriesOrder[engine.seriesOrder.length - 1];
   const ruleIds: string[] = [];
   let span = inp.span;
   if (inp.loadType === 'concentrated') {   // sel-005 集中载荷跨度降一档（≈阈值×0.75）
-    span = inp.span / 0.75;
+    span = inp.span / engine.concentratedSpanFactor;
     ruleIds.push('sel-005');
   }
 
   let use: string;
   let rationale: string;
-  if (span > 1200 || inp.loadKg > 80 || inp.vibration || inp.precision) {
-    use = 'eu-4040-s8'; ruleIds.push('sel-003');
-    rationale = '4040核心优势是刚度更大挠度更小';
-  } else if (span <= 600 && inp.loadKg <= 20) {
-    use = 'eu-2020'; ruleIds.push('sel-001');
-    rationale = '短跨轻载，2020定位轻型框架';
-  } else if (span <= 800 && inp.loadKg <= 10) {
-    use = 'eu-2020'; ruleIds.push('sel-001b');
-    rationale = '长跨极轻载，2020可用';
-  } else if (span <= 1000 && inp.loadKg <= 50) {
-    use = 'eu-3030'; ruleIds.push('sel-002');
-    rationale = '行家闭眼边界1000@50均布';
-  } else if (span <= 800 && inp.loadKg <= 80) {
-    use = 'eu-3030'; ruleIds.push('sel-002b');
-    rationale = '中跨中载主力系列';
+  if (inp.vibration || inp.precision) {
+    use = topSeries; ruleIds.push('sel-003');
+    rationale = RULE_TEXT['sel-003'];
   } else {
-    use = 'eu-4040-s8'; ruleIds.push('sel-003');
-    rationale = '超出3030适用域，保守升级';
+    // 从小到大扫升级链：首个同时满足载荷与跨度档位的截面（档位顺序=规则判定次序）
+    const hit = (() => {
+      for (const id of engine.seriesOrder) {
+        const band = (engine.spanBands[id] ?? []).find((b) => inp.loadKg <= b.maxKg && span <= b.maxSpan);
+        if (band) return { id, band };
+      }
+      return null;
+    })();
+    if (hit) {
+      use = hit.id; ruleIds.push(hit.band.ruleId);
+      rationale = RULE_TEXT[hit.band.ruleId] ?? `档位 ${hit.band.ruleId}：≤${hit.band.maxKg}kg @ ≤${hit.band.maxSpan}mm`;
+    } else {
+      use = topSeries; ruleIds.push('sel-003');
+      rationale = '超出3030适用域，保守升级';
+    }
   }
 
   if (inp.highRisk) {
-    const upgraded = upgradeSeries(use);
+    const upgraded = upgradeSeries(engine, use);
     if (upgraded !== use) {
       use = upgraded; ruleIds.push('sel-004');
       rationale += '；高风险场景升一级';

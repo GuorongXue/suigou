@@ -169,7 +169,7 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
       highRisk,
       vibration: ex.environment?.vibration ?? false,
       precision: ex.stiffnessNeed === 'high',
-    });
+    }, kb);
     sectionId = kb.sections.some((s) => s.section.id === secSel.use) ? secSel.use : 'eu-3030';
     assumptions.push(`截面选型：${sectionId}（${secSel.ruleIds.join('+')}，${secSel.rationale}）`);
 

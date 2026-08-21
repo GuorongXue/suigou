@@ -1,9 +1,10 @@
 import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameModel, CheckResult } from './types';
+import { deriveDesignCase, getSelectionEngine, allowedSpan } from './designCase';
 
 /**
  * 校验管道（M3）：行家评审 v0.6 规则包的可执行子集。
- * 挠度限值/安全系数/屈曲规范等数据从 knowledge/rules/validation.yaml 读取。
+ * 载荷口径经 DesignCase 单源派生（架17§七）；跨度档位与选型引擎共享 selection.yaml engine。
  */
 export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult[] {
   const checks: CheckResult[] = [];
@@ -17,19 +18,11 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
 
   const E = sec.mechanics.elasticModulus;          // MPa = N/mm²
   const I = beamSec.mechanics.momentOfInertia.ix;  // mm⁴（层框梁截面强轴）
-  const validation = kb.rules['validation'] as {
-    deflectionLimits?: Record<string, string>;
-  } | undefined;
 
-  // 场景挠度限值（L/xxx），源：validation.yaml deflectionLimits（行家 verified）
-  const limitStr = validation?.deflectionLimits?.[spec.scene] ?? 'L/300';
-  const limitRatio = Number(limitStr.split('/')[1] ?? 300);
-
-  // val-003 高风险场景：设计载荷 ×2.0 且挠度校验强制（行家 verified）
-  const safetyFactor = spec.highRisk ? 2.0 : 1.0;
-  // con-005 脚轮：越门槛冲击 2~3 倍静载取中值 2.5（行家 verified）
-  const impactFactor = spec.mobility === 'caster' ? 2.5 : 1.0;
-  const designLoadN = spec.loadKg * 9.81 * safetyFactor * impactFactor;
+  // 统一计算口径：安全系数/冲击系数/设计载荷/挠度限值单源派生
+  const dc = deriveDesignCase(spec, kb);
+  const limitRatio = dc.deflectionLimitRatio;
+  const designLoadN = dc.designLoadN;
   if (spec.highRisk) {
     checks.push({ level: 'info', ruleId: 'val-003', message: '高风险场景：设计载荷已按安全系数 2.0 放大，挠度校验强制执行' });
   }
@@ -222,18 +215,11 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     });
   }
 
-  // ---- val-001 跨度阈值（源：selection.yaml 行家 verified 阈值；集中载荷按 sel-005 降档≈×0.75） ----
-  const spanFactor = spec.loadType === 'concentrated' ? 0.75 : 1.0;
-  const maxSpanTable: Record<string, (loadKg: number) => number> = {
-    'eu-2020': (kg) => (kg <= 10 ? 800 : kg <= 20 ? 600 : 0),
-    'eu-3030': (kg) => (kg <= 50 ? 1000 : kg <= 80 ? 800 : 0),
-    'eu-4040-s8': () => 1500,
-    // 8mm 光轴（随构/21 案例7）：EI≈2020的9%，仅适小跨度篮筐级轻载
-    'shaft-8': (kg) => (kg <= 15 ? 500 : kg <= 30 ? 400 : 0),
-  };
+  // ---- val-001 跨度阈值（单源：selection.yaml engine 档位表，与选型引擎共享；集中载荷按 sel-005 降档） ----
+  const engine = getSelectionEngine(kb);
   const maxBeam = Math.min(Math.max(...members.filter((m) => m.role !== 'post').map((m) => m.length)), maxColSpan);
-  const effLoad = spec.loadKg * safetyFactor * impactFactor;
-  const allowSpan = (maxSpanTable[sec.id]?.(effLoad) ?? 0) * spanFactor;
+  const effLoad = dc.designLoadKg;
+  const allowSpan = allowedSpan(engine, sec.id, effLoad, spec.loadType);
   if (allowSpan === 0) {
     checks.push({
       level: 'error', ruleId: 'val-001',

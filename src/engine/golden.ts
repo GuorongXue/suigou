@@ -34,7 +34,7 @@ export function runGolden(kb: KnowledgeBase): GoldenResult[] {
           span: Number(t.input.span),
           loadKg: Number(t.input.loadKg),
           highRisk: ['aquarium', 'child', 'overhead'].includes(String(t.input.scene)),
-        });
+        }, kb);
         actual = r.use;
         pass = r.use === t.expect.use;
       } else if (t.rule.startsWith('con')) {

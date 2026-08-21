@@ -20,3 +20,22 @@ rules:
       confidence: partially-verified }
 conflicts:
   priority: [safety, budget, aesthetics]   # 安全永远压倒预算
+
+# 机器可执行档位表（sel-001~003 的数据化投影，select.ts 与 validate.ts val-001 共享单源）
+# bands 从上到下匹配（顺序=规则判定次序）：kg ≤ maxKg 且 span ≤ maxSpan 即命中；全不匹配 = 该截面不适用
+engine:
+  seriesOrder: [eu-2020, eu-3030, eu-4040-s8]     # 升级链（sel-004 高风险升一级沿此链）
+  concentratedSpanFactor: 0.75                     # sel-005 集中载荷跨度降档系数
+  spanBands:
+    eu-2020:
+      - { maxKg: 20, maxSpan: 600, ruleId: sel-001 }
+      - { maxKg: 10, maxSpan: 800, ruleId: sel-001b }
+    eu-3030:
+      - { maxKg: 50, maxSpan: 1000, ruleId: sel-002 }
+      - { maxKg: 80, maxSpan: 800, ruleId: sel-002b }
+    eu-4040-s8:
+      - { maxKg: 999, maxSpan: 1500, ruleId: sel-003 }
+    # 8mm 光轴（随构/21 案例7）：EI≈2020的9%，仅适小跨度篮筐级轻载；不在升级链内（体系隔离）
+    shaft-8:
+      - { maxKg: 15, maxSpan: 500, ruleId: sel-shaft }
+      - { maxKg: 30, maxSpan: 400, ruleId: sel-shaft }

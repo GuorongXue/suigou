@@ -417,7 +417,7 @@ export default function App() {
   }, [result]);
 
   const recommendation = useMemo(() => {
-    const r = selectSectionFixedPoint({ width: spec.width, depth: spec.depth, loadKg: spec.loadKg, loadType: spec.loadType, highRisk: spec.highRisk });
+    const r = selectSectionFixedPoint({ width: spec.width, depth: spec.depth, loadKg: spec.loadKg, loadType: spec.loadType, highRisk: spec.highRisk }, kb);
     return r.use !== spec.sectionId ? r : null;
   }, [spec, kb]);
 
