@@ -30,6 +30,8 @@ export interface Section {
   name: string;
   standard: string;
   series: number;
+  /** 截面形状：box=方型材（默认）/ round=光轴圆棒（无槽无faces，十字夹持体系） */
+  shape?: 'box' | 'round';
   size: [number, number];
   slot: SlotDef;
   wallThickness: number | null;     // A 翅壁厚度（结构计算用）

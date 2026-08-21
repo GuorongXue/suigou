@@ -1,0 +1,29 @@
+# 8mm 光轴（镀铬碳钢圆棒）：光轴小推车体系立柱/横轨（随构/21 案例7 实证）
+meta:
+  id: shaft-8
+  source: 用户实拍案例库（随构/21 光轴小推车 1.0/2.0 BOM）
+  confidence: verified
+  review: pending-expert
+  version: 0.1.0
+  updated: 2026-08-21
+section:
+  id: shaft-8
+  name: 8mm 光轴（镀铬圆钢）
+  standard: shaft
+  series: 8
+  shape: round                       # 圆截面：无 T 槽、无 faces，轮廓=圆
+  size: [8, 8]
+  slot: { type: none, width: 0 }     # 占位（完整性检查必填）；圆棒无槽
+  wallThickness: null                # 实心
+  slotWallThickness: null
+  weightPerMeter: 0.39               # π×(4mm)²×7.85g/cm³ ≈ 0.394 kg/m
+  coreHole: { diameter: 0, tapping: none, tapDepth: 0 }   # 实心无芯孔（体系靠夹持不攻牙）
+  faces: []
+  outlineRef: none
+  geometry: { lipDepth: 0, cavityWidth: 0, cavityDepth: 0 }
+  price: { perMeter: 5.00, currency: CNY, tax: false }   # 市场量级估价 inferred
+  mechanics:
+    # 实心圆 I = πd⁴/64 = π×8⁴/64 ≈ 201 mm⁴；45#/镀铬碳钢 E≈206GPa
+    # EI 约为 2020 铝型材的 8.6% → 只适合小跨度轻载（篮筐级），挠度校验自然限界
+    momentOfInertia: { ix: 201, iy: 201 }
+    elasticModulus: 2.06e5

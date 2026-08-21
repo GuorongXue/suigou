@@ -1,0 +1,24 @@
+# 十字连接件 8mm：光轴体系唯一结构连接（随构/21 案例7 用量×18）
+# 连接范式=十字搭接夹持：横轨贴柱身被锁紧，非端面对接 → 梁长=外尺寸全长，lengthOffset 不适用
+meta:
+  id: cross-clamp-8
+  source: 用户实拍案例库（随构/21 光轴小推车 BOM）
+  confidence: verified
+  review: pending-expert
+  version: 0.1.0
+  updated: 2026-08-21
+connector:
+  id: cross-clamp-8
+  name: 十字连接件 8mm（光轴夹持）
+  category: cross-clamp
+  visibility: external
+  compatible: { slotWidths: [0], series: [shaft-8] }
+  strengthClass: 2
+  loadRole: primary
+  note: 两片夹板+4螺钉锁紧一竖一横两根光轴；轴线错开约一个杆径（错层搭接）；免打孔免攻牙
+  removable: true
+  lengthOffset: 0        # 该体系不参与梁长修正（梁长=外尺寸全长）
+  attach: { facesRequired: 0, orientation: cross-lap }
+  machining: []          # 零加工是光轴体系特征
+  bom:
+    - { sku: cross-clamp-8, qty: 1 }

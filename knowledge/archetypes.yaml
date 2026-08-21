@@ -67,6 +67,20 @@ archetypes:
     widthMm: { min: 1000, std: 1200, max: 1800 }
     note: 允许下层板/抽屉/重横撑；与家用电脑桌语义区分
 
+  utility-cart:
+    name: 小推车/夹缝置物车（光轴体系原型）
+    # 实拍案例：厨房夹缝推车 350×260×880（柱75cm+13cm脚轮堆叠），藤编篮35×25搁双轨
+    widthMm: { min: 300, std: 350, max: 600 }
+    depthMm: { min: 200, std: 260, max: 450 }
+    overallHeightMm: { min: 500, std: 880, max: 1100 }
+    shelfPitchMm: { min: 150, std: 250, max: 450 }
+    # 总高 = 最长光轴 + 脚轮堆叠（钢丝绳接线器+1.5寸万向轮 ≈130mm）；柱不落地
+    casterStackMm: { std: 130 }
+    topology:
+      mobility: caster           # 夹缝车默认万向轮
+      panels: rest-on-rails      # 层板/篮筐搁在双轨上，零打孔
+    note: 光轴体系 EI 小，跨度≤450 轻载场景；高度=最长光轴+13cm（案例图原文）
+
   drawer-tower:
     name: 抽屉塔（周转箱/成品抽屉收纳柜）
     # 实拍案例双实证：四层740/三层575（节距165）；三抽屉柜490/3（节距163）

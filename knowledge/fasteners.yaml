@@ -43,6 +43,10 @@ fasteners:
   internal-slot-20:    { name: 内置角槽本体 2020,      price: 1.00 }
   end-cap-20:          { name: 端面盖板 2020,          price: 0.80 }
   end-cap-30:          { name: 端面盖板 3030,          price: 1.00 }
+  # ---- 光轴体系（随构/21 案例7 光轴小推车 BOM）----
+  cross-clamp-8:       { name: 十字连接件 8mm光轴,    price: 1.50 }
+  shaft-coupler-8:     { name: 钢丝绳接线器 8mm(柱底转接), price: 2.50 }
+  caster-stem-m10-38:  { name: 万向轮 1.5寸 M10丝杆,   price: 6.00 }
   screw-m4-8-pan:      { name: 内六角半圆头螺丝 M4×8, price: 0.08 }
   screw-m4-10-pan:     { name: 内六角半圆头螺丝 M4×10, price: 0.08 }
   selftap-m4-10:       { name: 自攻螺丝 M4×10,        price: 0.05 }
