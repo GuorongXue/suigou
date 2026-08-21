@@ -681,6 +681,13 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
         ctx.group.add(mc);
         continue;
       }
+      if (a.kind === 'shaft-coupler') {   // 钢丝绳接线器：夹持柱底的小圆柱套
+        const len = a.boxSize?.[1] ?? 66;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, len, 12), forkMat);
+        body.position.set(...a.position);
+        ctx.group.add(body);
+        continue;
+      }
       if (a.kind === 'leveling-foot') {   // 调平地脚：圆盘垫+丝杆
         const pad = new THREE.Mesh(new THREE.CylinderGeometry(20, 24, 12, 16), wheelMat);
         pad.position.set(a.position[0], a.position[1] - 12, a.position[2]);

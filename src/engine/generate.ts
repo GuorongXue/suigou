@@ -13,6 +13,8 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   if (!sectionRecord) throw new Error(`知识库中不存在截面 ${spec.sectionId}`);
   const sec = sectionRecord.section;
   const s = sec.size[0];
+  // 光轴体系（随构/21 案例7）：圆棒+十字夹持，梁长=外尺寸全长、错层搭接、零加工
+  const isShaft = sec.shape === 'round';
 
   // 层框梁截面（2040 矩形梁立放增强抗弯）：宽=柱宽（槽对齐），高可更大
   const beamRecord = spec.beamSectionId
@@ -59,8 +61,14 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   if (spec.scene === 'workbench' && !isPureDesk && H < 1100) {
     throw new Error('电脑桌总高 801~1099mm 既不符合纯桌面，也不足以容纳上架');
   }
-  const beamX = W - 2 * s + 2 * conn.lengthOffset;
-  const beamZ = D - 2 * s + 2 * conn.lengthOffset;
+  if (isShaft && spec.scene === 'workbench') {
+    throw new Error('光轴体系刚度不足（EI≈2020铝型材的9%），不适用于电脑桌/工作台，请改用铝型材截面');
+  }
+  // 总高 = 最长光轴 + 13cm（案例原文）：柱不落地，柱底钢丝绳接线器+万向轮堆叠
+  const shaftStack = isShaft && spec.mobility === 'caster' ? 130 : 0;
+  if (isShaft && H <= shaftStack + 100) throw new Error(`总高 ${H}mm 不足：脚轮堆叠已占 ${shaftStack}mm`);
+  const beamX = isShaft ? W : W - 2 * s + 2 * conn.lengthOffset;
+  const beamZ = isShaft ? D : D - 2 * s + 2 * conn.lengthOffset;
   if (beamX <= 0 || beamZ <= 0) throw new Error('总尺寸过小，扣除立柱截面后梁长为负');
 
   const members: Member[] = [];
@@ -82,6 +90,12 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   const shelfLevels: number[] = (() => {
     const count = Math.floor(spec.scene === 'workbench' ? Math.max(1, spec.shelfCount) : Math.max(0, spec.shelfCount));
     if (count <= 0) return [];
+    if (isShaft) {
+      // 层基准在 [底层轨, 顶层轨] 间均分（柱从 shaftStack 起）
+      const lo = shaftStack + s / 2;
+      const hi = H - 3 * s / 2;
+      return Array.from({ length: count }, (_, i) => lo + ((hi - lo) * (i + 1)) / (count + 1));
+    }
     if (spec.scene !== 'workbench') {
       return Array.from({ length: count }, (_, i) => (H * (i + 1)) / (count + 1));
     }
@@ -145,7 +159,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     addPost(xRight, zUpperFront, deskY + s / 2, H);
   } else {
     for (const [x, z] of [[xLeft, zBack], [xRight, zBack], [xLeft, zFront], [xRight, zFront]]) {
-      addPost(x, z, 0, H);
+      addPost(x, z, isShaft ? shaftStack : 0, H);
     }
   }
 
@@ -163,6 +177,20 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     }
     const sum = partitions.ratios.reduce((a, b) => a + b, 0);
     if (Math.abs(sum - 1) > 0.01) throw new Error(`分区宽度占比和应为 1，实际 ${sum.toFixed(2)}`);
+  }
+
+  // 光轴体系能力边界：分区/抽屉需要 T 槽固定中柱与轨道，圆棒无法实现 → 阻断；软能力诚实降级
+  if (isShaft) {
+    if (partitions || Math.floor(spec.drawerCount ?? 0) > 0) {
+      throw new Error('光轴体系不支持分区中柱/抽屉（圆棒无T槽，轨道与中柱无法固定），请改用铝型材');
+    }
+    const drop: string[] = [];
+    if (spec.backPanel !== 'none' || spec.leftPanel !== 'none' || spec.rightPanel !== 'none') drop.push('侧围板');
+    if (spec.doorPanel && spec.doorPanel !== 'none') drop.push('门板');
+    if (spec.brace) drop.push('背面斜撑');
+    if (spec.ledStrip) drop.push('LED灯条');
+    if (spec.mobility === 'leveling-feet') drop.push('调平地脚(仅支持万向轮/落地)');
+    if (drop.length) warnings.push(`光轴体系暂不支持：${drop.join('、')}（圆棒无T槽可固定），已忽略`);
   }
 
   // 中柱分区（工具柜/异构柜）：在框架内部加立柱，将内腔分列
@@ -236,6 +264,30 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     }
   };
 
+  // 光轴层（错层搭接，案例实证）：X轴横轨贴柱内侧切向（偏一个杆径），Z轴横轨高一个杆径错层避角部相撞；每个轨×柱交叩点 = 1 十字夹
+  const addShaftLayer = (y: number) => {
+    for (const zPost of [zBack, zFront]) {
+      const zRail = zPost - Math.sign(zPost) * s;
+      add({ role: 'beam-x', sectionId: sec.id, length: W, position: [0, y, zRail], axis: 'x' });
+      const beamId = `m-${n}`;
+      for (const outward of [1, -1] as const) {
+        const px = outward * (W / 2 - s / 2);
+        addJoint({ position: [px, y, (zPost + zRail) / 2], beamAxis: 'x', outward, ySide: 1,
+          beamMemberId: beamId, postMemberId: postAt.get(`${px},${zPost}`)! });
+      }
+    }
+    for (const xPost of [xLeft, xRight]) {
+      const xRail = xPost - Math.sign(xPost) * s;
+      add({ role: 'beam-z', sectionId: sec.id, length: D, position: [xRail, y + s, 0], axis: 'z' });
+      const beamId = `m-${n}`;
+      for (const outward of [1, -1] as const) {
+        const pz = outward * (D / 2 - s / 2);
+        addJoint({ position: [(xPost + xRail) / 2, y + s, pz], beamAxis: 'z', outward, ySide: 1,
+          beamMemberId: beamId, postMemberId: postAt.get(`${xPost},${pz}`)! });
+      }
+    }
+  };
+
   if (spec.scene === 'workbench' && isPureDesk) {
     addRectLayer(H - s / 2, D);
     // 底部长边双横撑（案例：离地约120，短边方向开放保腿部进出）
@@ -270,6 +322,9 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     const upperCenterZ = -D / 2 + upperOuterDepth / 2;
     for (const y of shelfLevels.slice(1)) addRectLayer(y, upperOuterDepth, upperCenterZ);
     addRectLayer(H - s / 2, upperOuterDepth, upperCenterZ);
+  } else if (isShaft) {
+    // 光轴小推车：底层轨贴柱底 + 隔层 + 顶层轨齐柱顶（Z轨顶=柱顶）
+    for (const ly of [shaftStack + s / 2, ...shelfLevels, H - 3 * s / 2]) addShaftLayer(ly);
   } else {
     const topY = H - s / 2;
     for (const y of levels) {
@@ -525,10 +580,32 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     }
   }
 
-  if (!isPureDesk) addPanel(spec.topPanel, H - centerTopPanelT, true, spec.scene === 'workbench'
+  // 光轴体系板材：搁在双轨上（重力定位+防滑垫，零打孔，案例：藤编篮搁轨）
+  const addShaftPanel = (material: PanelMaterial, layerY: number, label: string) => {
+    if (material === 'none') return;
+    const ps = PANEL_SPEC[material];
+    const pw = W - 2 * s - 4;   // 避开角柱
+    const pd = D - 2 * s - 4;
+    if (pw <= 0 || pd <= 0) return;
+    const topY = layerY + 3 * s / 2;   // Z轨上表面
+    const panelId = `pn-${++pn}`;
+    panels.push({ id: panelId, material, size: [pw, pd, ps.thickness], boxSize: [pw, ps.thickness, pd],
+      position: [0, topY + ps.thickness / 2, 0], mode: 'shelf-overlap',
+      mountNote: `${label}(搁轨式)：搁在双横轨上，重力定位+防滑硬胶垫（光轴体系零打孔）`, holes: [] });
+    mounts.push({ id: `mt-${++mtn}`, targetType: 'panel', targetId: panelId, method: 'shelf-support',
+      note: '搁在双横轨上（重力+防滑垫，免固定件）', fasteners: [],
+      points: [[-pw / 2, topY, -pd / 2], [pw / 2, topY, -pd / 2], [-pw / 2, topY, pd / 2], [pw / 2, topY, pd / 2]] });
+  };
+  if (isShaft) {
+    addShaftPanel(spec.bottomPanel, shaftStack + s / 2, '底层板');
+    for (const ly of shelfLevels) addShaftPanel(spec.shelfPanel, ly, '隔板');
+    addShaftPanel(spec.topPanel, H - 3 * s / 2, '顶层板');
+  }
+
+  if (!isPureDesk && !isShaft) addPanel(spec.topPanel, H - centerTopPanelT, true, spec.scene === 'workbench'
     ? { depthRatio: upperDepthRatio, align: 'back' }
     : undefined);
-  addPanel(spec.bottomPanel, s + 2 * beamDrop, false);   // 底框梁上表面（底对齐矩形梁 = 梁高，方形 = s）
+  if (!isShaft) addPanel(spec.bottomPanel, s + 2 * beamDrop, false);   // 底框梁上表面（底对齐矩形梁 = 梁高，方形 = s）
   if (isPureDesk) {
     // 纯桌桌面凹嵌顶框内（案例：板顶=腿顶，平面直角连接件固定）
     const material = spec.topPanel !== 'none' ? spec.topPanel : (spec.shelfPanel !== 'none' ? spec.shelfPanel : 'wood');
@@ -556,7 +633,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
         [-W / 2 + s, H - ps.thickness, D / 2 - s], [W / 2 - s, H - ps.thickness, D / 2 - s],
       ],
     });
-  } else {
+  } else if (!isShaft) {
     for (let i = 0; i < shelfLevels.length; i++) {
       const depthRatio = spec.scene === 'workbench' && i > 0 ? upperDepthRatio : 1;
       addPanel(spec.shelfPanel, shelfLevels[i] + s / 2, false, {
@@ -568,7 +645,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
 
   // 侧围板（背/左/右）：贴在框架外侧面，兼作抗侧向体系（val-lateral 解药）
   const addSidePanel = (material: PanelMaterial, side: 'back' | 'left' | 'right') => {
-    if (material === 'none') return;
+    if (material === 'none' || isShaft) return;
     const ps = PANEL_SPEC[material];
     const panelId = `pn-${++pn}`;
     const isBack = side === 'back';
@@ -620,7 +697,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   addSidePanel(spec.rightPanel, 'right');
 
   // 正面单开门：槽装合页（左柱铰接）+ 磁吸 + 把手；门是可开启件，不计入抗剪体系
-  if (spec.doorPanel && spec.doorPanel !== 'none') {
+  if (spec.doorPanel && spec.doorPanel !== 'none' && !isShaft) {
     const material = spec.doorPanel;
     const ps = PANEL_SPEC[material];
     const gap = 3;   // 每边开启间隙
@@ -680,7 +757,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
 
   // 背面对角斜撑（val-005 解药）：按层分段（之字形）避开隔板横梁，每段两端斜切+端孔压接
   const braceEndHoles: { memberId: string; position: [number, number, number] }[] = [];
-  if (spec.brace) {
+  if (spec.brace && !isShaft) {
     const sorted = [...levels].sort((a, b) => a - b);
     const bx = W - 2 * s;
     const angles = new Set<string>();
@@ -720,7 +797,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   // 中柱不落地装轮/地脚（载荷经底框梁传角柱）；宽 ≥1500 才补中部支撑
   const isCornerPost = (x: number) => Math.abs(Math.abs(x) - (W / 2 - s / 2)) < 1;
   // 调平地脚（真实案例高频：三抽屉柜/展示柜）：落地柱底端 M8 拧入
-  if (spec.mobility === 'leveling-feet') {
+  if (spec.mobility === 'leveling-feet' && !isShaft) {
     let fn = 0;
     for (const [key, postId] of postAt) {
       if (!groundPostIds.has(postId)) continue;
@@ -736,7 +813,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
       });
     }
   }
-  if (spec.mobility === 'caster') {
+  if (spec.mobility === 'caster' && !isShaft) {
     let an = 0;
     for (const [key, postId] of postAt) {
       if (!groundPostIds.has(postId)) continue;
@@ -752,6 +829,29 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
       });
     }
   }
+  // 光轴脚轮（案例：钢丝绳接线器夹柱底 + M10万向轮，堆叠 130 = 总高−最长光轴）：免攻牙
+  if (spec.mobility === 'caster' && isShaft) {
+    let an = 0;
+    for (const [key, postId] of postAt) {
+      const [x, z] = key.split(',').map(Number);
+      const cpId = `ac-cp-${an + 1}`;
+      accessories.push({ id: cpId, kind: 'shaft-coupler', sku: 'shaft-coupler-8', position: [x, shaftStack - 33, z], weightKg: 0.05, boxSize: [16, 66, 16] });
+      const accId = `ac-${++an}`;
+      accessories.push({ id: accId, kind: 'caster', sku: 'caster-stem-m10-38', position: [x, 25, z], weightKg: 0.25 });
+      mounts.push({
+        id: `mt-${++mtn}`, targetType: 'accessory', targetId: accId,
+        method: 'caster-stem', note: `钢丝绳接线器夹持立柱(${postId})底端 + M10万向轮拧入（光轴体系免攻牙）`,
+        fasteners: [{ sku: 'shaft-coupler-8', qty: 1 }, { sku: 'caster-stem-m10-38', qty: 1 }],
+        points: [[x, shaftStack, z]],
+      });
+      mounts.push({
+        id: `mt-${++mtn}`, targetType: 'accessory', targetId: cpId,
+        method: 'caster-stem', note: '接线器两颗顶丝锁紧柱底（计价已计入脚轮 Mount）',
+        fasteners: [],
+        points: [[x, shaftStack - 33, z]],
+      });
+    }
+  }
 
   // 端面盖板（真实产品必装：防尘+美观+安全）：外露柱顶端面敲入
   // 外露 = 柱顶无 overlay 顶板覆盖且非变高中柱（被通长梁压住）
@@ -759,7 +859,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     const capSku = s >= 30 ? 'end-cap-30' : 'end-cap-20';
     const topCovered = spec.topPanel !== 'none' && (spec.topPanelMode ?? 'overlay') === 'overlay' && !isPureDesk;
     const exposedTops: [number, number, number][] = [];
-    if (!topCovered) {
+    if (!topCovered && !isShaft) {
       for (const m of members) {
         if (m.role !== 'post') continue;
         const topY = m.position[1] + m.length / 2;
@@ -837,7 +937,7 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   }
 
   // LED 灯条：顶框前梁下槽内嵌（mat-004），电源线沿立柱槽走线
-  if (spec.ledStrip) {
+  if (spec.ledStrip && !isShaft) {
     const ledY = H - s;
     const ledZ = D / 2 - s / 2;
     const accId = 'ac-led';
@@ -903,8 +1003,8 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   }
 
   // 件号系统：长度+完整加工特征签名（含局部位置/加工面/方向，防镜像件误合并，9.2.5）
-  // 脚轮/地脚丝杆 → 立柱底端面 M8 攻牙加工（装配关系派生加工特征）
-  if (spec.mobility === 'caster' || spec.mobility === 'leveling-feet') {
+  // 脚轮/地脚丝杆 → 立柱底端面 M8 攻牙加工（装配关系派生加工特征）；光轴靠夹持零加工
+  if (!isShaft && (spec.mobility === 'caster' || spec.mobility === 'leveling-feet')) {
     const tag = spec.mobility === 'caster' ? '脚轮' : '调平地脚';
     for (const [key, postId] of postAt) {
       if (!groundPostIds.has(postId)) continue;

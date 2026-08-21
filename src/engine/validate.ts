@@ -211,7 +211,9 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
   if (braceTriggers.length > 0 && !hasBrace && !hasShear) {
     checks.push({
       level: 'warn', ruleId: 'val-005',
-      message: `建议加斜撑/背板：${braceTriggers.join('、')}。晃不是型材不够强，是整体抗剪不足`,
+      message: sec.shape === 'round'
+        ? `整体抗剪依赖十字夹持力（${braceTriggers.join('、')}）：光轴体系无斜撑/背板可加，请控制载重与高宽比，夹持螺钉定期紧固`
+        : `建议加斜撑/背板：${braceTriggers.join('、')}。晃不是型材不够强，是整体抗剪不足`,
     });
   } else if (braceTriggers.length > 0) {
     checks.push({
@@ -226,6 +228,8 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     'eu-2020': (kg) => (kg <= 10 ? 800 : kg <= 20 ? 600 : 0),
     'eu-3030': (kg) => (kg <= 50 ? 1000 : kg <= 80 ? 800 : 0),
     'eu-4040-s8': () => 1500,
+    // 8mm 光轴（随构/21 案例7）：EI≈2020的9%，仅适小跨度篮筐级轻载
+    'shaft-8': (kg) => (kg <= 15 ? 500 : kg <= 30 ? 400 : 0),
   };
   const maxBeam = Math.min(Math.max(...members.filter((m) => m.role !== 'post').map((m) => m.length)), maxColSpan);
   const effLoad = spec.loadKg * safetyFactor * impactFactor;
@@ -269,9 +273,13 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     checks.push({
       level: slenderH ? 'warn' : 'info',
       ruleId: 'val-lateral',
-      message: slenderH
-        ? '侧向稳定性未验证：无斜撑/背板体系，竖向校验通过不代表不会晃。可勾选背面斜撑或添加侧围板'
-        : '侧向稳定性未验证（矮框架风险较低）：本版本仅校验竖向挠度/屈曲',
+      message: sec.shape === 'round'
+        ? (slenderH
+          ? '侧向稳定性依赖十字夹持力：细高光轴架建议减小高宽比或靠墙放置（无斜撑/背板可加）'
+          : '侧向稳定性未验证（光轴矮架风险较低）：整体抗剪依赖十字夹持螺钉锁紧力')
+        : slenderH
+          ? '侧向稳定性未验证：无斜撑/背板体系，竖向校验通过不代表不会晃。可勾选背面斜撑或添加侧围板'
+          : '侧向稳定性未验证（矮框架风险较低）：本版本仅校验竖向挠度/屈曲',
     });
   }
 
