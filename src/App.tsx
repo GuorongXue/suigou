@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
-import { selectSectionFixedPoint } from './engine/select';
+import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
 // import { runGolden } from './engine/golden';
 import { extractIntent, getApiKey, setApiKey } from './engine/extract';
 import { intentToSpec, type IntentResult } from './engine/intent';
@@ -857,7 +857,15 @@ export default function App() {
                 <div style={{ display: 'flex', gap: 4 }}>
                   <label style={{ flex: 1 }}>
                     <span style={{ fontSize: 10, color: '#8a90a0' }}>截面</span>
-                    <select value={spec.sectionId} onChange={(e) => set({ sectionId: e.target.value, beamSectionId: undefined })} style={{ width: '100%', marginTop: 1, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
+                    <select value={spec.sectionId} onChange={(e) => {
+                      const nextId = e.target.value;
+                      const next = kb.sections.find((s) => s.section.id === nextId)!.section;
+                      // 连接件跨截面失配时自动回退（与 intent 兼容回退同源）
+                      const cur = kb.connectors.find((c) => c.connector.id === spec.connectorId)?.connector;
+                      const stillOk = cur?.compatible.series.includes(nextId) && cur?.compatible.slotWidths.includes(next.slot.width);
+                      const fallback = stillOk ? undefined : fallbackConnectorId(kb, nextId);
+                      set({ sectionId: nextId, beamSectionId: undefined, ...(fallback ? { connectorId: fallback } : {}) });
+                    }} style={{ width: '100%', marginTop: 1, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
                       {kb.sections.filter((s) => s.section.size[0] === s.section.size[1]).map((s) => (<option key={s.section.id} value={s.section.id}>{s.section.name}</option>))}
                     </select>
                   </label>

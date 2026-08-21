@@ -2,11 +2,26 @@
  * 选型建议引擎（M3）：selection.yaml / connection.yaml 行家 verified 规则的正向推荐。
  * 阈值与 validate.ts 同源（数据源 knowledge/rules/*.yaml）。
  */
+import type { KnowledgeBase } from '../knowledge/types';
 
 const SERIES_ORDER = ['eu-2020', 'eu-3030', 'eu-4040-s8'];
 const SECTION_SIZE: Record<string, number> = { 'eu-2020': 20, 'eu-3030': 30, 'eu-4040-s8': 40 };
 const upgradeSeries = (id: string) =>
   SERIES_ORDER[Math.min(SERIES_ORDER.indexOf(id) + 1, SERIES_ORDER.length - 1)];
+
+/** 截面对应的最强主承重连接件（跨截面失配回退，intent 与 UI 同源）；
+ * 强度并列时偏好隐藏式内置（真实案例：2020 整柜用内置角槽承重） */
+export function fallbackConnectorId(kb: KnowledgeBase, sectionId: string): string | undefined {
+  const sec = kb.sections.find((s) => s.section.id === sectionId)?.section;
+  if (!sec) return undefined;
+  return kb.connectors
+    .filter((c) => c.connector.compatible.series.includes(sectionId)
+      && c.connector.compatible.slotWidths.includes(sec.slot.width)
+      && c.connector.loadRole === 'primary')
+    .sort((a, b) => (b.connector.strengthClass - a.connector.strengthClass)
+      || (Number(b.connector.category === 'internal') - Number(a.connector.category === 'internal')))[0]
+    ?.connector.id;
+}
 
 /**
  * 截面选型（固定点）：梁长 = max(宽,深) − 2×截面尺寸。截面尺寸越大净跨越小，

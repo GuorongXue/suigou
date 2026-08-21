@@ -1,7 +1,7 @@
 import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameSpec } from './types';
 import type { Extraction } from './extract';
-import { selectSectionFixedPoint, selectConnector } from './select';
+import { selectSectionFixedPoint, selectConnector, fallbackConnectorId } from './select';
 
 /** 抽取结果 → FrameSpec 映射结果 */
 export interface IntentResult {
@@ -186,14 +186,11 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
   const secDef = kb.sections.find((s) => s.section.id === sectionId)!.section;
   const connDef = kb.connectors.find((c) => c.connector.id === connectorId)?.connector;
   if (connDef && (!connDef.compatible.series.includes(sectionId) || !connDef.compatible.slotWidths.includes(secDef.slot.width))) {
-    const fallback = kb.connectors
-      .filter((c) => c.connector.compatible.series.includes(sectionId)
-        && c.connector.compatible.slotWidths.includes(secDef.slot.width)
-        && c.connector.loadRole === 'primary')
-      .sort((a, b) => b.connector.strengthClass - a.connector.strengthClass)[0];
+    const fallback = fallbackConnectorId(kb, sectionId);
     if (fallback) {
-      assumptions.push(`连接件兼容回退：${connectorId} 不适配 ${sectionId}，改用 ${fallback.connector.name}`);
-      connectorId = fallback.connector.id;
+      const fbName = kb.connectors.find((c) => c.connector.id === fallback)!.connector.name;
+      assumptions.push(`连接件兼容回退：${connectorId} 不适配 ${sectionId}，改用 ${fbName}`);
+      connectorId = fallback;
     }
   }
 
