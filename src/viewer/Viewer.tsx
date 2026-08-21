@@ -531,36 +531,29 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
       const sel: Selection = { type: 'joint', id: j.id };
 
       if (j.category === 'cross-clamp') {
-        // 十字夹持（光轴）：两片夹板沿两杆轴线隔开方向三明治夹紧，4 颗锁紧螺钉
-        const steel = new THREE.MeshStandardMaterial({ color: 0xb8bdc4, metalness: 0.85, roughness: 0.35 });
-        const gapAxis: 'x' | 'z' = j.beamAxis === 'x' ? 'z' : 'x';   // 柱与轨轴线的隔开方向
-        const plateOff = s + 1.5;   // 两杆共占 2s，夹板贴外切面
-        const plateDims: [number, number, number] = gapAxis === 'z' ? [s * 2.8, s * 3.2, 3] : [3, s * 3.2, s * 2.8];
+        // 十字连接件（案例实物）：一体式金属块，两端正交贯穿孔穿轴，侧面顶丝锁紧
+        const alu = new THREE.MeshStandardMaterial({ color: 0xc8cdd4, metalness: 0.85, roughness: 0.3 });
+        const screwMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.6, roughness: 0.5 });
+        const gapAxis: 'x' | 'z' = j.beamAxis === 'x' ? 'z' : 'x';   // 柱与轨轴线的隔开方向 = 块体长轴
+        const blockDims: [number, number, number] = gapAxis === 'z' ? [s * 2, s * 2, s * 3.2] : [s * 3.2, s * 2, s * 2];
+        const block = new THREE.Mesh(new THREE.BoxGeometry(...blockDims), alu);
+        block.position.set(jx, jy, jz);
+        block.userData.sel = sel;
+        ctx.group.add(block);
+        const meshList: THREE.Mesh[] = [block];
+        // 两颗顶丝：块顶面两孔位（各锁一根轴），实物为黑色内六角
         for (const dir of [-1, 1] as const) {
-          const plate = new THREE.Mesh(new THREE.BoxGeometry(...plateDims), steel);
-          plate.position.set(jx + (gapAxis === 'x' ? dir * plateOff : 0), jy, jz + (gapAxis === 'z' ? dir * plateOff : 0));
-          plate.userData.sel = sel;
-          ctx.group.add(plate);
-          meshes.push(plate);
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.5, 8), screwMat);
+          screw.position.set(
+            jx + (gapAxis === 'x' ? dir * s * 0.55 : 0),
+            jy + s + 1.2,
+            jz + (gapAxis === 'z' ? dir * s * 0.55 : 0),
+          );
+          screw.userData.sel = sel;
+          ctx.group.add(screw);
+          meshList.push(screw);
         }
-        // 4 颗螺钉：穿两夹板四角（避开两杆）
-        const screwLen = 2 * plateOff + 3;
-        for (const u of [-1, 1] as const) {
-          for (const v of [-1, 1] as const) {
-            const screw = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, screwLen, 8), steel);
-            if (gapAxis === 'z') screw.rotation.x = Math.PI / 2;
-            else screw.rotation.z = Math.PI / 2;
-            screw.position.set(
-              jx + (gapAxis === 'z' ? u * s * 1.05 : 0),
-              jy + v * s * 1.2,
-              jz + (gapAxis === 'x' ? u * s * 1.05 : 0),
-            );
-            screw.userData.sel = sel;
-            ctx.group.add(screw);
-            meshes.push(screw);
-          }
-        }
-        ctx.jointMeshes.set(j.id, meshes);
+        ctx.jointMeshes.set(j.id, meshList);
         continue;
       }
 
