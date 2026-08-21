@@ -339,7 +339,7 @@ export default function App() {
     const sec = kb.sections.find((s) => s.section.id === result.model!.spec.sectionId)!.section;
     return result.model.joints.map((j) => {
       const conn = kb.connectors.find((c) => c.connector.id === j.connectorId)!.connector;
-      return { id: j.id, connectorId: j.connectorId, position: j.position, beamAxis: j.beamAxis, outward: j.outward, ySide: j.ySide, hidden: conn.visibility === 'hidden', size: sec.size[0] };
+      return { id: j.id, connectorId: j.connectorId, position: j.position, beamAxis: j.beamAxis, outward: j.outward, ySide: j.ySide, hidden: conn.visibility === 'hidden', size: sec.size[0], category: conn.category };
     });
   }, [result, kb]);
   // 爆炸时连接件跟随所属梁位移（角码装在梁端的装配语义）
