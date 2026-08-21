@@ -678,6 +678,13 @@ export default function App() {
 
   const errCount = model?.checks.filter((c) => c.level === 'error').length ?? 0;
   const warnCount = model?.checks.filter((c) => c.level === 'warn').length ?? 0;
+  // 导出灰显引导（22号 P0#7）：hover 显示阻断原因，指引右栏校验定位修复
+  const exportBlockReason = useMemo(() => {
+    if (!model) return '尚未生成方案';
+    if (model.status !== 'invalid') return null;
+    const firstErr = model.checks.find((c) => c.level === 'error');
+    return `存在 ${errCount} 个错误，禁止导出。首个：${firstErr?.message ?? ''}——点击右栏校验条目可定位问题构件`;
+  }, [model, errCount]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: '#f5f6f8' }}>
@@ -698,11 +705,11 @@ export default function App() {
         )}
         {model && <span style={{ color: '#888', fontSize: 11 }}>{model.totals.memberCount} 根 · {model.totals.weightKg != null && `${model.totals.weightKg.toFixed(1)} kg`} · ¥{model.totals.priceCny?.toFixed(0) ?? '?'}</span>}
         <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: '#666', cursor: 'pointer' }}>新建</button>
-        <button onClick={exportCutList} disabled={!model || model.status === 'invalid'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>切割</button>
-        <button onClick={exportDxf} disabled={!model || model.status === 'invalid'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>DXF</button>
-        <button onClick={exportStep} disabled={!model || model.status === 'invalid' || stepBusy} title="B-rep 实体模型（首次导出需加载几秒 CAD 内核）" style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' || stepBusy ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' || stepBusy ? 'not-allowed' : 'pointer' }}>{stepBusy ? 'STEP…' : 'STEP'}</button>
-        <button onClick={exportAssembly} disabled={!model || model.status === 'invalid'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>装配</button>
-        <button onClick={exportBom} disabled={!model || model.status === 'invalid'} style={{ fontSize: 11, padding: '4px 8px', border: 'none', borderRadius: 5, background: !model || model.status === 'invalid' ? '#e5e7eb' : '#1e6fff', color: !model || model.status === 'invalid' ? '#9ca3af' : '#fff', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer', fontWeight: 600 }}>BOM</button>
+        <button onClick={exportCutList} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出切割清单 CSV'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>切割</button>
+        <button onClick={exportDxf} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出 DXF 图纸（R12，全件号平铺）'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>DXF</button>
+        <button onClick={exportStep} disabled={!model || model.status === 'invalid' || stepBusy} title={exportBlockReason ?? 'B-rep 实体模型（首次导出需加载几秒 CAD 内核）'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' || stepBusy ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' || stepBusy ? 'not-allowed' : 'pointer' }}>{stepBusy ? 'STEP…' : 'STEP'}</button>
+        <button onClick={exportAssembly} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出装配说明书 TXT'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>装配</button>
+        <button onClick={exportBom} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出全 BOM CSV（型材/板材/连接件/紧固件/附件）'} style={{ fontSize: 11, padding: '4px 8px', border: 'none', borderRadius: 5, background: !model || model.status === 'invalid' ? '#e5e7eb' : '#1e6fff', color: !model || model.status === 'invalid' ? '#9ca3af' : '#fff', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer', fontWeight: 600 }}>BOM</button>
       </header>
 
       {/* ═══════ 主区域：左栏 + 3D画布 + 右栏 ═══════ */}
