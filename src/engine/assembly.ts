@@ -47,6 +47,47 @@ export function buildAssemblySteps(model: FrameModel, kb: KnowledgeBase): Assemb
   const add = (title: string, parts: string[], fasteners: string[], tools: string[], note: string) =>
     steps.push({ step: ++n, title, parts, fasteners, tools, note });
 
+  // 光轴体系专属流程（随构/21 案例7 图上原文 1~6 步）：十字件是贯穿孔，必须先全部穿入再锁紧
+  const sec = kb.sections.find((s) => s.section.id === model.spec.sectionId)?.section;
+  if (sec?.shape === 'round') {
+    const clampCount = model.joints.length;
+    const casterMts = model.mounts.filter((m) => m.method === 'caster-stem' && m.fasteners.length);
+    const restPanels = model.mounts.filter((m) => m.targetType === 'panel');
+    const layerYs = [...new Set(model.joints.map((j) => Math.round(j.position[1])))].sort((a, b) => a - b);
+    add('识别与清点', model.cutList.map((c) => `${c.partNo}×${c.qty}`), [],
+      [], '对照切割清单核对光轴根数与长度（光轴零打孔零攻牙，无需验孔）；清点十字连接件与顶丝螺钉');
+    if (casterMts.length) {
+      add('柱底接线器', [`钢丝绳接线器×${casterMts.length}`], aggFast(casterMts).filter((f) => f.includes('接线器')),
+        ['内六角手升2mm'], '先装最下面的连接器：接线器套入四根立柱底端，顶丝预锁定位（案例步骤 1）');
+    }
+    add('十字连接件全部穿入', [`十字连接件×${clampCount}`], connFast(clampCount),
+      [], `⚠ 预装约束：十字件是贯穿孔套接，必须把每根柱需要的全部十字件一次性穿入（每柱 ${Math.round(clampCount / 4)} 个）再组装，锁紧后无法补装（案例步骤 2）`);
+    if (layerYs.length) {
+      const topY = layerYs[layerYs.length - 1];
+      const tj = model.joints.filter((j) => Math.round(j.position[1]) >= topY - 8);
+      add('先固定最上层（整体定位）', partOf(uniq(tj.map((j) => j.beamMemberId))), [],
+        ['内六角手升2mm'], `顶层 X/Z 向横轨先锁（错层搭接：Z 轨比 X 轨高一个杆径），确定整体方正后其余层才有基准（案例步骤 3）`);
+      // 每层占两个接点高度（X 轨 y / Z 轨 y+8），自上而下按层配对
+      for (let i = layerYs.length - 4; i >= 0; i -= 2) {
+        const y = layerYs[i];
+        const js = model.joints.filter((j) => Math.abs(Math.round(j.position[1]) - y) <= 8);
+        add(`横轨层（高 ${y}mm）`, partOf(uniq(js.map((j) => j.beamMemberId))), [],
+          ['内六角手升2mm'], `自上而下逐层锁紧（接点×${js.length}）；锁前量层高一致（案例步骤 4~5）`);
+      }
+    }
+    if (casterMts.length) {
+      add('万向轮', [`M10 万向轮×${casterMts.length}`], aggFast(casterMts).filter((f) => f.includes('万向轮')),
+        ['扳手 17mm(可选)'], '最后装万向轮：M10 丝杆拧入接线器底端，落地后顶丝二次锁紧（案例步骤 6；总高=最长光轴+13cm）');
+    }
+    if (restPanels.length) {
+      add('层板/篮筐搁轨', partOf(restPanels.map((m) => m.targetId)), [],
+        [], '板材直接搁在双横轨上（重力定位），可加防滑硬胶垫；零打孔');
+    }
+    add('终检', [], [], ['卷尺'],
+      '对角线复测；全部十字件顶丝二次紧固（使用一周后建议再紧一次）；推行测试无晕摆');
+    return steps;
+  }
+
   add('识别与清点', model.cutList.map((c) => `${c.partNo}×${c.qty}`),
     [], [], `对照切割清单与单件加工图核对件号/长度/孔位，确认孔口已去毛刺${usesTnut ? '；清点滑块(T型螺母)数量，确认规格与连接件匹配' : ''}`);
 
