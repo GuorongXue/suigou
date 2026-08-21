@@ -229,6 +229,13 @@ export default function App() {
           sectionId: 'eu-2020', connectorId: 'internal-slot-20', mobility: 'leveling-feet' as const,
           topPanel: 'wood' as const, shelfPanel: 'wood' as const, bottomPanel: 'wood' as const,
         };
+      case '🛒 小推车':
+        // 黄金锚点④：光轴夹缝推车 350×260×880（柱75cm+脚轮堆叠13cm，随构/21 案例7）
+        return {
+          ...base, scene: 'diy-furniture' as const, width: 350, depth: 260, height: 880, shelfCount: 2,
+          sectionId: 'shaft-8', connectorId: 'cross-clamp-8', mobility: 'caster' as const,
+          loadKg: 8, shelfPanel: 'wood' as const, bottomPanel: 'wood' as const,
+        };
       default:
         return { ...base, scene: 'workbench' as const, width: 700, depth: 650, height: 1100, shelfCount: 1 };
     }
@@ -679,7 +686,7 @@ export default function App() {
         <b style={{ fontSize: 15, color: '#1a1a2e' }}>随构</b>
         <span style={{ color: '#9ca3af', fontSize: 11 }}>参数化铝材设计</span>
         <div style={{ display: 'flex', gap: 4, marginLeft: 8 }}>
-          {(['💻 电脑桌', '📦 置物架', '🗄️ 工具柜'] as const).map((label) => (
+          {(['💻 电脑桌', '📦 置物架', '🗄️ 工具柜', '🛒 小推车'] as const).map((label) => (
             <button key={label} onClick={() => { setSpec(presetSpec(label)); setSelection(null); }} style={{ padding: '3px 8px', border: '1px solid #e2e5ea', borderRadius: 12, background: '#f8f9fa', cursor: 'pointer', fontSize: 11, color: '#555', whiteSpace: 'nowrap' }}>{label}</button>
           ))}
         </div>
