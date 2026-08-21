@@ -554,5 +554,66 @@ console.log(failures ? `\n== 16. 三列分区（跳过） ==` : '== 16. 三列�
   if (!failures) ok(`三列分区通过：8柱 · 每层3段梁 · 左列3抽屉(盒+前脸+拉手) · 右列右铰门 · 中列开放`);
 }
 
+console.log(failures ? `\n== 17. 黄金锚点④光轴小推车（跳过） ==` : '== 17. 黄金锚点④光轴小推车 ==');
+{
+  // 真实产品（随构/21 案例7）：8mm光轴厨房夹缝推车 350×260×880（柱75cm+脚轮堆叠13cm）
+  const cart = generateFrame({
+    width: 350, depth: 260, height: 880, scene: 'diy-furniture', shelfCount: 2,
+    sectionId: 'shaft-8', connectorId: 'cross-clamp-8', mobility: 'caster',
+    topPanel: 'none', shelfPanel: 'wood', bottomPanel: 'wood', backPanel: 'none', leftPanel: 'none', rightPanel: 'none',
+    loadKg: 8, loadType: 'distributed', highRisk: false, brace: false,
+  }, kb);
+  // BOM 锚点：柱 750×4（总高−130 脚轮堆叠）、X轨 350（=W 全长）、Z轨 260（=D 全长）
+  const posts = cart.members.filter((m) => m.role === 'post');
+  if (posts.length !== 4 || posts.some((p) => p.length !== 750)) {
+    fail(`光轴柱应 750×4（880−130 堆叠），实际 ${posts.map((p) => p.length).join(',')}`);
+  }
+  if (posts.some((p) => Math.abs(p.position[1] - 505) > 0.5)) fail('柱不落地：柱中心应在 y=505（130~880）');
+  const railX = cart.cutList.find((c) => c.length === 350);
+  const railZ = cart.cutList.find((c) => c.length === 260);
+  if (!railX || railX.qty !== 8) fail(`X 向轨应 350×8（梁长=外尺寸全长），实际 ${railX?.length}×${railX?.qty}`);
+  if (!railZ || railZ.qty !== 8) fail(`Z 向轨应 260×8，实际 ${railZ?.length}×${railZ?.qty}`);
+  // 错层搭接：同层 Z 轨比 X 轨高一个杆径（角部避撞）
+  const xYs = [...new Set(cart.members.filter((m) => m.role === 'beam-x').map((m) => m.position[1]))].sort((a, b) => a - b);
+  const zYs = [...new Set(cart.members.filter((m) => m.role === 'beam-z').map((m) => m.position[1]))].sort((a, b) => a - b);
+  if (xYs.length !== zYs.length || xYs.some((y, i) => Math.abs(zYs[i] - y - 8) > 0.5)) fail('Z 轨应比同层 X 轨高 8mm（错层搭接）');
+  // 体系特征：零加工、免打孔板、接线器+M10 脚轮
+  if (cart.machining.length !== 0) fail(`光轴体系应零加工，实际 ${cart.machining.length} 项`);
+  if (cart.panels.some((p) => p.holes.length)) fail('搁轨板应免钻孔');
+  const couplers = cart.accessories.filter((a) => a.kind === 'shaft-coupler');
+  const casters = cart.accessories.filter((a) => a.kind === 'caster');
+  if (couplers.length !== 4 || casters.length !== 4) fail(`接线器/脚轮应各 4，实际 ${couplers.length}/${casters.length}`);
+  if (casters.some((a) => a.sku !== 'caster-stem-m10-38')) fail('光轴脚轮应为 M10 万向轮');
+  if (cart.joints.some((j) => j.connectorId !== 'cross-clamp-8')) fail('所有接点应为十字连接件');
+  if (cart.status === 'invalid') fail(`光轴小推车不应 invalid：${cart.checks.filter((c) => c.level === 'error').map((c) => c.ruleId).join(',')}`);
+  // AI 链路：cart 未提材料 → 默认光轴体系 + utility-cart 档位 + 默认万向轮
+  const { intentToSpec } = await import('../src/engine/intent');
+  const r = intentToSpec({
+    productType: 'cart', materialSystem: 'unknown',
+    dimensions: { width: null, depth: null, height: null, unit: 'mm' },
+    load: { totalKg: null, type: 'unknown', description: '' }, scene: 'diy-furniture',
+    mobility: 'unknown', stiffnessNeed: 'unknown', environment: { humid: null, outdoor: null, vibration: null },
+    panels: [{ material: 'other', position: 'shelf' }], appearance: { color: null, hiddenConnectorsPreferred: null },
+    budgetSensitivity: 'unknown', layers: 3, _missing: [], _assumptions: [], _riskFlags: [],
+  }, kb);
+  if (r.spec.sectionId !== 'shaft-8' || r.spec.connectorId !== 'cross-clamp-8') fail(`cart 应默认光轴体系，实际 ${r.spec.sectionId}/${r.spec.connectorId}`);
+  if (r.spec.mobility !== 'caster') fail(`小推车应默认万向轮，实际 ${r.spec.mobility}`);
+  if (r.spec.archetype !== 'utility-cart') fail(`archetype 应为 utility-cart，实际 ${r.spec.archetype}`);
+  if (r.spec.width !== 350 || r.spec.depth !== 260 || r.spec.height !== 880) fail(`默认档位应 350×260×880，实际 ${r.spec.width}×${r.spec.depth}×${r.spec.height}`);
+  // 能力裁剪：光轴体系抽屉/门诚实降级
+  const rd = intentToSpec({
+    productType: 'cart', materialSystem: 'shaft',
+    dimensions: { width: null, depth: null, height: null, unit: 'mm' },
+    load: { totalKg: null, type: 'unknown', description: '' }, scene: 'diy-furniture',
+    mobility: 'caster', stiffnessNeed: 'unknown', environment: { humid: null, outdoor: null, vibration: null },
+    panels: [{ material: 'wood', position: 'drawer' }, { material: 'wood', position: 'door' }],
+    appearance: { color: null, hiddenConnectorsPreferred: null },
+    budgetSensitivity: 'unknown', layers: null, _missing: [], _assumptions: [], _riskFlags: [],
+  }, kb);
+  if (rd.spec.drawerCount != null || rd.spec.doorPanel !== 'none') fail('光轴体系抽屉/门应被裁剪');
+  if (!rd.unsupported.some((u) => u.includes('抽屉')) || !rd.unsupported.some((u) => u.includes('门板'))) fail(`降级项应含抽屉与门板，实际：${rd.unsupported.join('、')}`);
+  if (!failures) ok(`黄金锚点④对齐通过：柱750×4(不落地) · X轨350×8/Z轨260×8全长 · 错层+8 · 零加工零钻孔 · 接线器+M10轮×4 · cart意图默认光轴 · 抽屉/门诚实降级`);
+}
+
 console.log(failures ? `\n✖ 失败 ${failures} 项` : '\n✓ 全部通过');
 process.exit(failures ? 1 : 0);
