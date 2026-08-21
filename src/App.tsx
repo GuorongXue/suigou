@@ -6,7 +6,7 @@ import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
 import { extractIntent, getApiKey, setApiKey } from './engine/extract';
 import { intentToSpec, type IntentResult } from './engine/intent';
 import { nestCutList } from './engine/nesting';
-import { cutListToDxf } from './engine/dxf';
+import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tolOf } from './app/use-cases/exports';
 import { buildAssemblySteps } from './engine/assembly';
 import type { FrameSpec, CenterColumnType } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
@@ -426,36 +426,12 @@ export default function App() {
 
   const exportAssembly = () => {
     if (!model || !exportGate()) return;
-    const txt = [
-      `随构 · 装配说明（${spec.width}×${spec.depth}×${spec.height}mm · ${spec.sectionId}）`,
-      `生成时间：${new Date().toLocaleString()} · 方案状态：${model.status}`,
-      '',
-      ...assembly.flatMap((s) => [
-        `【第 ${s.step} 步】${s.title}`,
-        s.parts.length ? `  用件：${s.parts.join('、')}` : '',
-        s.fasteners.length ? `  紧固件：${s.fasteners.join('、')}` : '',
-        s.tools.length ? `  工具：${s.tools.join('、')}` : '',
-        `  说明：${s.note}`,
-        '',
-      ]).filter((l) => l !== ''),
-      '⚠ 本说明由方案装配关系自动生成；高风险场景请保留安全冗余并自行确认装配质量。',
-    ].join('\n');
-    const url = URL.createObjectURL(new Blob(['﻿' + txt], { type: 'text/plain;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = '装配说明.txt'; a.click();
-    URL.revokeObjectURL(url);
+    download('装配说明.txt', new Blob(['\ufeff' + assemblyText(spec, model, assembly)], { type: 'text/plain;charset=utf-8' }));
   };
 
   const exportDxf = () => {
     if (!model || !exportGate()) return;
-    const secW = kb.sections.find((s) => s.section.id === spec.sectionId)?.section.size[0] ?? 30;
-    const dxf = cutListToDxf(model.cutList, secW);
-    const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = '加工图.dxf';
-    a.click();
-    URL.revokeObjectURL(url);
+    download('加工图.dxf', dxfBlob(spec, model, kb));
   };
 
   const [stepBusy, setStepBusy] = useState(false);
@@ -465,12 +441,7 @@ export default function App() {
     try {
       const { exportStepBlob } = await import('./export/step');
       const blob = await exportStepBlob(model, kb);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = '方案模型.step';
-      a.click();
-      URL.revokeObjectURL(url);
+      download('方案模型.step', blob);
     } catch (e) {
       alert(`STEP 导出失败：${(e as Error).message}`);
     } finally {
@@ -575,14 +546,6 @@ export default function App() {
   };
   const lengthTarget: Record<string, string> = { post: '总高 H 同步调整', 'beam-x': '总宽 W 同步调整', 'beam-z': '总深 D 同步调整' };
 
-  const downloadCsv = (name: string, header: string[], rows: (string | number)[][]) => {
-    const csv = '﻿' + [header, ...rows].map((r) => r.join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name; a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const exportGate = (): boolean => {
     if (!model) return false;
     if (model.status === 'invalid') { alert('方案存在结构错误（见结构校验红色项），禁止导出制造文件。请先修复。'); return false; }
@@ -620,53 +583,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const tolOf = (len: number) => spec.scene === 'precision' ? '+0/-0.2' : len <= 1000 ? '±0.3' : '±0.5';
-
   const exportCutList = () => {
     if (!model || !exportGate()) return;
-    const processOf = (note: string) => {
-      if (!note) return '切割→去毛刺';
-      if (note.includes('沉')) return '切割→钻孔→沉头→去毛刺';
-      if (note.includes('M8')) return '切割→去毛刺→端面攻丝M8×1.25';
-      if (note.includes('Φ')) return '切割→钻孔→去毛刺';
-      return '切割→去毛刺';
-    };
-    downloadCsv('切割清单.csv', ['件号', '截面/材质', '下料尺寸mm', '公差', '数量', '加工', '工序链', '去毛刺'],
-      [
-        ...model.cutList.map((c) => [c.partNo, c.sectionId, c.length, tolOf(c.length), c.qty, c.machiningNote || '无', processOf(c.machiningNote), '孔口双面去毛刺+锐边倒铝'] as (string | number)[]),
-        ...model.panelList.map((p) => [p.partNo, p.materialName, `${p.size[0]}×${p.size[1]}×${p.size[2]}`, '±1.0', p.qty, p.holeNote, '开料→钻孔→修边', ''] as (string | number)[]),
-      ]);
+    const { header, rows } = cutListRows(spec, model);
+    downloadCsv('切割清单.csv', header, rows);
   };
 
   const exportBom = () => {
     if (!model || !exportGate()) return;
-    const conn = kb.connectors.find((c) => c.connector.id === spec.connectorId)!.connector;
-    const rows: (string | number)[][] = model.cutList.map((c) => ['型材', `${c.sectionId} L${c.length}`, c.qty, sec2Price(c.length) != null ? (sec2Price(c.length)! * c.qty).toFixed(2) : '待补']);
-    rows.push(['连接件', conn.name, model.joints.length, '']);
-    const bomAgg = new Map<string, number>();
-    for (const b of conn.bom) bomAgg.set(b.sku, (bomAgg.get(b.sku) ?? 0) + b.qty * model.joints.length);
-    for (const mt of model.mounts.filter((m) => m.method !== 'caster-stem' && m.method !== 'foot-stem' && m.method !== 'drawer-slide' && m.method !== 'slot-embed')) {
-      for (const f of mt.fasteners) bomAgg.set(f.sku, (bomAgg.get(f.sku) ?? 0) + f.qty);
-    }
-    for (const [sku, qty] of bomAgg) rows.push(['配件', sku, qty, (kb.fasteners[sku] ? (kb.fasteners[sku].price * qty).toFixed(2) : '待补')]);
-    for (const p of model.panelList) rows.push(['板材', `${p.partNo} ${p.materialName} ${p.size[0]}×${p.size[1]}×${p.size[2]} ${p.holeNote}`, p.qty, (p.priceCny * p.qty).toFixed(2)]);
-    for (const a of model.accessories) {
-      if (a.kind === 'led-strip') {
-        const m = Math.ceil((a.lengthMm ?? 1000) / 1000);
-        rows.push(['附件', `LED灯条套件 ${m}m+电源`, 1, ((kb.fasteners['led-strip-m']?.price ?? 0) * m + (kb.fasteners['led-psu-24w']?.price ?? 0)).toFixed(2)]);
-        continue;
-      }
-      if (!a.sku) continue;   // 视觉硬件（合页/把手/磁吸）：计价已在 mount 紧固件行
-      rows.push(['附件', a.sku, 1, (kb.fasteners[a.sku]?.price ?? 0).toFixed(2)]);
-    }
-    rows.push(['加工费', '型材打孔/攻牙/斜切合计', '', model.totals.cost.machining.toFixed(2)]);
-    rows.push(['合计', '（未税估价，以平台实际报价为准）', '', model.totals.cost.total.toFixed(2)]);
-    downloadCsv('BOM清单.csv', ['类别', '名称/规格', '数量', '估价CNY'], rows);
-  };
-
-  const sec2Price = (len: number) => {
-    const sec = kb.sections.find((s) => s.section.id === spec.sectionId)!.section;
-    return sec.price.perMeter != null ? (sec.price.perMeter * len) / 1000 : null;
+    const { header, rows } = bomRows(spec, model, kb);
+    downloadCsv('BOM清单.csv', header, rows);
   };
 
   const levelStyle: Record<string, { color: string; bg: string; icon: string }> = {
@@ -1038,7 +964,7 @@ export default function App() {
             const item = model.cutList.find((c) => c.partNo === partDetail);
             if (!item) return null;
             const ss = kb.sections.find((s) => s.section.id === item.sectionId)?.section.size[0] ?? 30;
-            return <PartDrawing item={item} sectionSize={ss} tolerance={tolOf(item.length)} onClose={() => setPartDetail(null)} />;
+            return <PartDrawing item={item} sectionSize={ss} tolerance={tolOf(spec.scene, item.length)} onClose={() => setPartDetail(null)} />;
           })()}
         </main>
 
