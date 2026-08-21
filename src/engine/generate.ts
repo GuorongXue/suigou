@@ -2,6 +2,7 @@ import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameSpec, FrameModel, Member, Joint, MachiningOp, PanelItem, PanelMaterial, MountItem, AccessoryItem, PanelListItem, PartOp, CenterColumnType } from './types';
 import { validateFrame } from './validate';
 import { assertShaftCapability, buildShaftLayers, addShaftPanels, addShaftCasters, type ShaftCtx } from './topology/shaft';
+import { buildAluminumTopology, type AlumCtx } from './topology/aluminum';
 
 /**
  * 确定性生成器（M2）：参数 → 正交工作台框架构件图。
@@ -144,26 +145,6 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   const upperOuterDepth = Math.min(D, Math.max(180, Math.round(D * upperDepthRatio)));
   const zUpperFront = -D / 2 + upperOuterDepth - s / 2;
 
-  if (spec.scene === 'workbench' && isPureDesk) {
-    // 案例实证拓扑（随构/21 极简桌）：腿全高=桌面顶，板凹嵌顶框内
-    addPost(xLeft, zBack, 0, H);
-    addPost(xRight, zBack, 0, H);
-    addPost(xLeft, zFront, 0, H);
-    addPost(xRight, zFront, 0, H);
-  } else if (spec.scene === 'workbench') {
-    const deskY = shelfLevels[0];
-    addPost(xLeft, zBack, 0, H);
-    addPost(xRight, zBack, 0, H);
-    addPost(xLeft, zFront, 0, deskY + s / 2);
-    addPost(xRight, zFront, 0, deskY + s / 2);
-    addPost(xLeft, zUpperFront, deskY + s / 2, H);
-    addPost(xRight, zUpperFront, deskY + s / 2, H);
-  } else {
-    for (const [x, z] of [[xLeft, zBack], [xRight, zBack], [xLeft, zFront], [xRight, zFront]]) {
-      addPost(x, z, isShaft ? shaftStack : 0, H);
-    }
-  }
-
   const drawerBoxes: { y: number; pitch: number; colWidth?: number; xCenter?: number }[] = [];  // 抽屉盒位置（分区塔/普通抽屉塔共用）
 
   // 多列分区归一：centerColumn（两列特例）→ partitions；N 列 = N−1 根中柱
@@ -192,158 +173,37 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
   });
   if (isShaft) assertShaftCapability(spec, !!partitions, warnings);
 
-  // 中柱分区（工具柜/异构柜）：在框架内部加立柱，将内腔分列
-  // 变高立柱（锚点①实证 810外/775中）：顶梁通长架中柱顶，中柱高 = H − 顶板厚 − 梁高
+  // 中柱分区顶梁基准（变高立柱，锚点①实证 810外/775中）：顶梁通长架中柱顶，凹陷顶板时下沉板厚
   const centerTopPanelT = partitions && spec.topPanel !== 'none' && spec.topPanelMode === 'recessed'
     ? PANEL_SPEC[spec.topPanel].thickness : 0;
   const centerTopBeamY = H - centerTopPanelT - s / 2;
-  const xCenters: number[] = [];
-  if (partitions) {
-    const innerW = W - 2 * s;
-    let acc = 0;
-    const centerPostTop = centerTopBeamY - s / 2 - 2 * beamDrop;   // 中柱顶 = 顶梁底
-    for (let i = 0; i < partitions.ratios.length - 1; i++) {
-      acc += partitions.ratios[i];
-      const xc = -W / 2 + s + innerW * acc;
-      xCenters.push(xc);
-      // 中柱夹在顶底梁之间（骑底梁顶）：顶底梁均通长，件数/接头最少、下料最省
-      addPost(xc, zBack, bh, centerPostTop);
-      addPost(xc, zFront, bh, centerPostTop);
-    }
-  }
 
-  const addRectLayer = (y: number, outerDepth: number, centerZ = 0, opts?: { split?: boolean }) => {
-    const ySide: 1 | -1 = y <= s ? 1 : -1;   // 底框角码朝上，其余朝下
-    // 矩形梁对齐：底框底对齐（梁底=0），其余层顶对齐（梁顶/板位不变）；方形梁 beamDrop=0 无影响
-    const yB = y + (ySide === 1 ? beamDrop : -beamDrop);
-    const layerBeamZ = outerDepth - 2 * s + 2 * conn.lengthOffset;
-    const layerBack = centerZ - outerDepth / 2 + s / 2;
-    const layerFront = centerZ + outerDepth / 2 - s / 2;
-    // 断梁仅限中间层（中柱穿过其平面）；底层/顶层通长（中柱夹在顶底梁之间，接头最少）
-    const split = (opts?.split ?? (ySide !== 1)) && xCenters.length > 0;
-    for (const z of [layerBack, layerFront]) {
-      if (split) {
-        // 中柱：横梁在每根中柱处断开为 N 段，段两端各连接相邻立柱
-        const cuts = [xLeft, ...xCenters, xRight];
-        for (let i = 0; i < cuts.length - 1; i++) {
-          const segLen = cuts[i + 1] - cuts[i] - s + 2 * conn.lengthOffset;
-          const segCenter = (cuts[i] + cuts[i + 1]) / 2;
-          add({ role: 'beam-x', sectionId: beamSec.id, length: segLen, position: [segCenter, yB, z], axis: 'x' });
-          const beamId = `m-${n}`;
-          // 左端（outward=-1）与右端（outward=1）：角柱缝在框缘、中柱缝在柱面
-          const ends: [number, 1 | -1, number][] = [
-            [cuts[i], -1, i === 0 ? -(W / 2 - s) : cuts[i] + s / 2],
-            [cuts[i + 1], 1, i === cuts.length - 2 ? (W / 2 - s) : cuts[i + 1] - s / 2],
-          ];
-          for (const [px, outward, jointX] of ends) {
-            const postId = postAt.get(`${px},${z}`)!;
-            addJoint({ position: [jointX, yB, z], beamAxis: 'x', outward, ySide,
-              beamMemberId: beamId, postMemberId: postId });
-          }
-        }
-      } else {
-        add({ role: 'beam-x', sectionId: beamSec.id, length: beamX, position: [0, yB, z], axis: 'x' });
-        const beamId = `m-${n}`;
-        for (const outward of [1, -1] as const) {
-          const postId = postAt.get(`${outward * (W / 2 - s / 2)},${z}`)!;
-          addJoint({ position: [outward * (W / 2 - s), yB, z], beamAxis: 'x', outward, ySide,
-            beamMemberId: beamId, postMemberId: postId });
-        }
-      }
-    }
-    for (const x of [xLeft, xRight]) {
-      add({ role: 'beam-z', sectionId: beamSec.id, length: layerBeamZ, position: [x, yB, centerZ], axis: 'z' });
-      const beamId = `m-${n}`;
-      for (const outward of [1, -1] as const) {
-        const z = outward === -1 ? layerBack : layerFront;
-        const postId = postAt.get(`${x},${z}`)!;
-        addJoint({ position: [x, yB, centerZ + outward * (outerDepth / 2 - s)], beamAxis: 'z', outward, ySide,
-          beamMemberId: beamId, postMemberId: postId });
-      }
-    }
-  };
-
-  if (spec.scene === 'workbench' && isPureDesk) {
-    addRectLayer(H - s / 2, D);
-    // 桌下底撑（2026-08-21 人体工学裁决）：后长撑 + 左右侧短撑，正面完全开放——
-    // 前底撑会挡椅子五爪推入（实物案例双长撑是站立吧台用法，坐姿桌不适用）
-    const footY = Math.min(120, H / 4);
-    add({ role: 'beam-x', sectionId: sec.id, length: beamX, position: [0, footY, zBack], axis: 'x' });
-    const rearId = `m-${n}`;
-    for (const outward of [1, -1] as const) {
-      addJoint({ position: [outward * (W / 2 - s), footY, zBack], beamAxis: 'x', outward, ySide: 1,
-        beamMemberId: rearId, postMemberId: postAt.get(`${outward * (W / 2 - s / 2)},${zBack}`)! });
-    }
-    for (const x of [xLeft, xRight]) {
-      add({ role: 'beam-z', sectionId: sec.id, length: beamZ, position: [x, footY, 0], axis: 'z' });
-      const sideId = `m-${n}`;
-      for (const outward of [1, -1] as const) {
-        const z = outward === -1 ? zBack : zFront;
-        addJoint({ position: [x, footY, outward * (D / 2 - s)], beamAxis: 'z', outward, ySide: 1,
-          beamMemberId: sideId, postMemberId: postAt.get(`${x},${z}`)! });
-      }
-    }
-    // 跨度>1200 顶框加中横梁（案例：1302 跨中点加撑防桌板下挠）
-    if (W > 1200) {
-      add({ role: 'beam-z', sectionId: sec.id, length: D - 2 * s, position: [0, H - s / 2, 0], axis: 'z' });
-      mounts.push({
-        id: `mt-${++mtn}`, targetType: 'member', targetId: `m-${n}`,
-        method: 't-nut-screw', note: '顶框中横梁：角码两端固定于长梁内侧（跨度>1200 防桌板下挠）',
-        fasteners: [{ sku: 'corner-bracket-30-body', qty: 2 }, { sku: 't-nut-m6', qty: 4 }, { sku: 'bolt-m6-l16', qty: 4 }],
-        points: [[0, H - s / 2, -D / 2 + s], [0, H - s / 2, D / 2 - s]],
-      });
-    }
-  } else if (spec.scene === 'workbench') {
-    // 桌下正面完全开放：底部仅保留后横撑，不做前梁和两侧落地围框。
-    add({ role: 'beam-x', sectionId: sec.id, length: beamX, position: [0, s / 2, zBack], axis: 'x' });
-    const bottomRearId = `m-${n}`;
-    for (const outward of [1, -1] as const) {
-      addJoint({ position: [outward * (W / 2 - s), s / 2, zBack], beamAxis: 'x', outward, ySide: 1,
-        beamMemberId: bottomRearId, postMemberId: postAt.get(`${outward * (W / 2 - s / 2)},${zBack}`)! });
-    }
-    addRectLayer(shelfLevels[0], D);
-    const upperCenterZ = -D / 2 + upperOuterDepth / 2;
-    for (const y of shelfLevels.slice(1)) addRectLayer(y, upperOuterDepth, upperCenterZ);
-    addRectLayer(H - s / 2, upperOuterDepth, upperCenterZ);
-  } else if (isShaft) {
-    buildShaftLayers(shaftCtx());
-  } else {
-    const topY = H - s / 2;
-    for (const y of levels) {
-      if (partitions && y === topY) {
-        // 顶层：通长梁架中柱顶上（不断开），有凹陷顶板时梁下沉板厚
-        addRectLayer(centerTopBeamY, D, 0, { split: false });
-      } else {
-        addRectLayer(y, D);
-      }
-    }
-  }
-
-  // 抽屉塔（随构/21 三抽屉柜实证）：顶底框 + 每层双深向轨道梁 + 抽屉盒
-  const drawerCount = Math.floor(spec.drawerCount ?? 0);
+  // 拓扑分派（架17§四）：铝型材正交框架 topology/aluminum.ts / 光轴十字夹持 topology/shaft.ts
   if (spec.drawerCount != null && !Number.isFinite(spec.drawerCount)) {
     throw new Error('抽屉层数必须是有限数值');
   }
-
-  if (drawerCount > 0 && spec.scene !== 'workbench' && !partitions) {
-    const pitch = innerClearH / drawerCount;
-    if (pitch < 120) {
-      throw new Error(`总高 ${H}mm 装不下 ${drawerCount} 层抽屉（节距 ${Math.round(pitch)} < 120mm；案例档位 160~230）`);
+  let xCenters: number[] = [];
+  if (isShaft) {
+    // 柱不落地：从脚轮堆叠高起（总高=最长光轴+13cm）
+    for (const [x, z] of [[xLeft, zBack], [xRight, zBack], [xLeft, zFront], [xRight, zFront]]) {
+      addPost(x, z, shaftStack, H);
     }
-    for (let i = 0; i < drawerCount; i++) {
-      const y = innerBottomY + i * pitch + 20;   // 轨道梁在每层底部上方（案例：角码固定于柱）
-      for (const x of [xLeft, xRight]) {   // 与立柱共面，梁端对接前后柱（真实案例构造）
-        add({ role: 'beam-z', sectionId: sec.id, length: beamZ, position: [x, y, 0], axis: 'z' });
-        mounts.push({
-          id: `mt-${++mtn}`, targetType: 'member', targetId: `m-${n}`,
-          method: 't-nut-screw', note: `抽屉轨道梁：角码两端固定于前后柱（案例实证 角码×2/梁）`,
-          fasteners: [{ sku: 'corner-bracket-30-body', qty: 2 }, { sku: 't-nut-m6', qty: 4 }, { sku: 'bolt-m6-l16', qty: 4 }],
-          points: [[x, y, zBack], [x, y, zFront]],
-        });
-      }
-      drawerBoxes.push({ y, pitch, colWidth: W - 2 * s, xCenter: 0 });
-    }
+    buildShaftLayers(shaftCtx());
+  } else {
+    const alumCtx: AlumCtx = {
+      spec, W, D, H, s, bh, beamDrop, secId: sec.id, beamSecId: beamSec.id,
+      lengthOffset: conn.lengthOffset, beamX, beamZ, innerBottomY, innerClearH,
+      isPureDesk, shelfLevels, levels, xLeft, xRight, zBack, zFront,
+      upperOuterDepth, zUpperFront, partitions, centerTopBeamY,
+      postAt, addPost,
+      addMember: (m) => { add(m); return `m-${n}`; },
+      addJoint,
+      nextMountId: () => `mt-${++mtn}`,
+      mounts, drawerBoxes,
+    };
+    xCenters = buildAluminumTopology(alumCtx).xCenters;
   }
+
 
   // 板材构件（9.2.3 修复：真实搭接几何 + Mount 固定关系，不再悬空）
   // 板材固定档位分派（安装工艺谱系：随构/21）：方式→紧固件 BOM
