@@ -351,9 +351,23 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
   for (const u of unsupported) unsupCount.set(u, (unsupCount.get(u) ?? 0) + 1);
   const unsupportedDedup = [...unsupCount.entries()].map(([u, c]) => (c > 1 ? `${u}×${c}` : u));
 
-  // 追问补充：来自抽取的 _missing（截取前2条，避免问题轰炸）
+  // 追问补充：来自抽取的 _missing（截取前2条，避免问题轰炸）；字段路径转人话（M5.1 遗留：不对用户暴露 dimensions.width）
+  const MISSING_NAME: Record<string, string> = {
+    'dimensions.width': '总宽多少 mm？', 'dimensions.depth': '总深多少 mm？', 'dimensions.height': '总高多少 mm？',
+    'load.totalKg': '大概要承重多少公斤？', 'load.type': '物品是集中放一处还是摊开放？',
+    mobility: '底部要脚轮、调平地脚还是直接落地？', scene: '用在什么场景？',
+    layers: '需要几层？', panels: '需要哪些板材（顶板/隔板/背板…）？',
+  };
+  const humanize = (m: string) => {
+    const hit = MISSING_NAME[m.trim()];
+    if (hit) return hit;
+    let out = m;
+    for (const [k, v] of Object.entries(MISSING_NAME)) out = out.replaceAll(k, v.replace(/？$/, ''));
+    return out;
+  };
   for (const m of (ex._missing ?? []).slice(0, 2)) {
-    if (!questions.some((q) => q.includes(m.slice(0, 4)))) questions.push(`请确认：${m}`);
+    const q = humanize(m);
+    if (!questions.some((x) => x.includes(q.slice(0, 4)))) questions.push(`请确认：${q}`);
   }
 
   // 振动工况双源（M5 req-002）：environment.vibration 或 LLM 将其归入 _riskFlags
