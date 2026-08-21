@@ -2,6 +2,15 @@ import type { Section } from '../knowledge/types';
 
 /** T 型槽截面轮廓点列（纯数据，THREE 渲染与 STEP 导出共用）：顺时针闭合，不含重复首尾点 */
 export function sectionOutlinePoints(sec: Section): [number, number][] {
+  // 圆截面（光轴）：无槽无 faces，轮廓=圆周多边形
+  if (sec.shape === 'round') {
+    const r = sec.size[0] / 2;
+    const N = 24;
+    return Array.from({ length: N }, (_, i) => {
+      const a = (i / N) * Math.PI * 2;
+      return [r * Math.cos(a), r * Math.sin(a)] as [number, number];
+    });
+  }
   const hw = sec.size[0] / 2;                    // 半宽（x）
   const hh = (sec.size[1] ?? sec.size[0]) / 2;   // 半高（y）
   const sw = sec.slot.width / 2;
@@ -43,7 +52,8 @@ export function sectionOutlinePoints(sec: Section): [number, number][] {
   return clean;
 }
 
-/** 芯孔列表（截面局部坐标） */
+/** 芯孔列表（截面局部坐标）；实心截面（光轴 diameter=0）无芯孔 */
 export function sectionCoreHoles(sec: Section): { x: number; y: number; r: number }[] {
+  if (!(sec.coreHole?.diameter > 0)) return [];
   return (sec.coreHolePositions ?? [[0, 0]]).map(([x, y]) => ({ x, y, r: sec.coreHole.diameter / 2 }));
 }
