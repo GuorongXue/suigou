@@ -124,7 +124,9 @@ console.log('== 3. 生成冒烟 + 强制不变量 ==');
       const topY = desktops[0] ? desktops[0].position[1] + desktops[0].boxSize[1] / 2 : Number.NaN;
       if (Math.abs(topY - height) > 0.01) fail(`纯电脑桌桌面顶高 ${topY} ≠ 请求总高 ${height}`);
       const stretchers = pure.members.filter((m) => m.role === 'beam-x' && m.position[1] < 200);
-      if (stretchers.length !== 2) fail(`纯桌应有底部长边双撑，实际 ${stretchers.length}`);
+      if (stretchers.length !== 1 || stretchers[0].position[2] > 0) fail(`纯桌底部应仅后长撑（正面开放保椅子推入），实际 ${stretchers.length}`);
+      const sideStretchers = pure.members.filter((m) => m.role === 'beam-z' && m.position[1] < 200);
+      if (sideStretchers.length !== 2) fail(`纯桌底部应有左右侧短撑×2，实际 ${sideStretchers.length}`);
       if (!pure.checks.some((check) => check.ruleId === 'val-002')) fail('纯电脑桌缺少主桌面挠度校验');
     }
     ok('纯电脑桌 740/800mm 拓扑通过');
@@ -132,7 +134,8 @@ console.log('== 3. 生成冒烟 + 强制不变量 ==');
     fail(`纯电脑桌生成异常: ${(e as Error).message}`);
   }
 
-  // 黄金锚点②（随构/21 极简桌）：1342×545×740，BOM 实证 1302×4 / 505×短梁 / 740×4 腿 + 中横梁
+  // 黄金锚点②（随构/21 极简桌）：1342×545×740，尺寸链实证 1302=1342−2×20 / 740 腿；
+  // 拓扑按 2026-08-21 人体工学裁决修正：底部=后撑+侧撑、正面开放（实物双长撑为站立吧台用法）
   try {
     const desk = generateFrame({
       ...spec, width: 1342, depth: 545, height: 740, shelfCount: 1,
@@ -141,10 +144,13 @@ console.log('== 3. 生成冒烟 + 强制不变量 ==');
     const lens = new Map<number, number>();
     for (const m of desk.members) lens.set(m.length, (lens.get(m.length) ?? 0) + 1);
     if (lens.get(740) !== 4) fail(`极简桌腿应 740×4，实际 ${lens.get(740) ?? 0}`);
-    if (lens.get(1302) !== 4) fail(`极简桌长梁应 1302×4（顶框2+底撑2），实际 ${lens.get(1302) ?? 0}`);
-    if ((lens.get(505) ?? 0) < 3) fail(`极简桌短梁应≥3（顶框2+中横梁1），实际 ${lens.get(505) ?? 0}`);
+    if (lens.get(1302) !== 3) fail(`极简桌长梁应 1302×3（顶框2+底后撑1），实际 ${lens.get(1302) ?? 0}`);
+    if (lens.get(505) !== 5) fail(`极简桌短梁应 505×5（顶框2+中横梁1+底侧撑2），实际 ${lens.get(505) ?? 0}`);
+    // 正面开放：前腿平面（z>0 底部）不得有任何 X 向底撑（椅子五爪推入无阻挡）
+    const frontFoot = desk.members.filter((m) => m.role === 'beam-x' && m.position[1] < 200 && m.position[2] > 0);
+    if (frontFoot.length) fail('纯桌正面存在挡椅子的前底撑');
     if (!desk.panels.some((p) => p.mode === 'top-inset')) fail('极简桌桌面应凹嵌');
-    ok('黄金锚点② 极简桌 1342×545×740 BOM 对齐');
+    ok('黄金锚点② 极简桌 1342×545×740 尺寸链对齐 + 正面开放');
   } catch (e) {
     fail(`极简桌锚点异常: ${(e as Error).message}`);
   }

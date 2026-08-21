@@ -290,14 +290,22 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
 
   if (spec.scene === 'workbench' && isPureDesk) {
     addRectLayer(H - s / 2, D);
-    // 底部长边双横撑（案例：离地约120，短边方向开放保腿部进出）
+    // 桌下底撑（2026-08-21 人体工学裁决）：后长撑 + 左右侧短撑，正面完全开放——
+    // 前底撑会挡椅子五爪推入（实物案例双长撑是站立吧台用法，坐姿桌不适用）
     const footY = Math.min(120, H / 4);
-    for (const z of [zBack, zFront]) {
-      add({ role: 'beam-x', sectionId: sec.id, length: beamX, position: [0, footY, z], axis: 'x' });
-      const beamId = `m-${n}`;
+    add({ role: 'beam-x', sectionId: sec.id, length: beamX, position: [0, footY, zBack], axis: 'x' });
+    const rearId = `m-${n}`;
+    for (const outward of [1, -1] as const) {
+      addJoint({ position: [outward * (W / 2 - s), footY, zBack], beamAxis: 'x', outward, ySide: 1,
+        beamMemberId: rearId, postMemberId: postAt.get(`${outward * (W / 2 - s / 2)},${zBack}`)! });
+    }
+    for (const x of [xLeft, xRight]) {
+      add({ role: 'beam-z', sectionId: sec.id, length: beamZ, position: [x, footY, 0], axis: 'z' });
+      const sideId = `m-${n}`;
       for (const outward of [1, -1] as const) {
-        addJoint({ position: [outward * (W / 2 - s), footY, z], beamAxis: 'x', outward, ySide: 1,
-          beamMemberId: beamId, postMemberId: postAt.get(`${outward * (W / 2 - s / 2)},${z}`)! });
+        const z = outward === -1 ? zBack : zFront;
+        addJoint({ position: [x, footY, outward * (D / 2 - s)], beamAxis: 'z', outward, ySide: 1,
+          beamMemberId: sideId, postMemberId: postAt.get(`${x},${z}`)! });
       }
     }
     // 跨度>1200 顶框加中横梁（案例：1302 跨中点加撑防桌板下挠）
