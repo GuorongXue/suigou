@@ -3,10 +3,12 @@ import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
 import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
 // import { runGolden } from './engine/golden';
-import { extractIntent, getApiKey, setApiKey } from './engine/extract';
-import { intentToSpec, type IntentResult } from './engine/intent';
+import { getApiKey, setApiKey } from './engine/extract';
+import { type IntentResult } from './engine/intent';
 import { nestCutList } from './engine/nesting';
 import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tolOf } from './app/use-cases/exports';
+import { runIntentTurn } from './app/use-cases/intent-turn';
+import { presetSpec } from './app/use-cases/presets';
 import { buildAssemblySteps } from './engine/assembly';
 import type { FrameSpec, CenterColumnType } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
@@ -122,13 +124,6 @@ const FIELD_NAMES: Record<string, string> = {
   sectionId: '截面', connectorId: '连接件', topPanel: '顶面板', shelfPanel: '隔板材质', bottomPanel: '底板', doorPanel: '门板',
 };
 
-const FIELD_TO_PATH: Record<string, string> = {
-  width: 'dimensions.width', depth: 'dimensions.depth', height: 'dimensions.height',
-  loadKg: 'load.totalKg', loadType: 'load.type', mobility: 'mobility',
-  shelfCount: 'layers', scene: 'scene', highRisk: 'scene',
-  topPanel: 'panels', shelfPanel: 'panels',
-};
-
 const DRAFT_KEY = 'suigou_draft_v1';
 const WORKBENCH_HEIGHT_MIN = 1100;
 const WORKBENCH_HEIGHT_MAX = 1800;
@@ -205,42 +200,7 @@ export default function App() {
     location.reload();
   };
 
-  /** 样例预设：返回完整 FrameSpec（替换而非合并，确保解耦） */
-  const presetSpec = (label: string): FrameSpec => {
-    const base = {
-      sectionId: 'eu-3030', connectorId: 'corner-bracket-30', loadKg: 30, loadType: 'distributed' as const,
-      highRisk: false, mobility: 'fixed' as const, topPanel: 'none' as const, shelfPanel: 'none' as const,
-      bottomPanel: 'none' as const, backPanel: 'none' as const, leftPanel: 'none' as const, rightPanel: 'none' as const,
-      brace: false,
-    };
-    switch (label) {
-      case '💻 电脑桌':
-        return {
-          ...base, scene: 'workbench' as const, width: 1200, depth: 600, height: 740, shelfCount: 1,
-          workbenchDeskTopHeightMm: 740, workbenchLowerZoneRatio: 0.62, workbenchUpperShelfDepthRatio: 0.55,
-          sectionId: 'eu-3030', connectorId: 'corner-bracket-30',
-        };
-      case '📦 置物架':
-        return { ...base, scene: 'diy-furniture' as const, width: 800, depth: 400, height: 1500, shelfCount: 3 };
-      case '🗄️ 工具柜':
-        return {
-          ...base, scene: 'diy-furniture' as const, width: 670, depth: 400, height: 815, shelfCount: 0,
-          drawerCount: 3, drawerKind: 'turnover-box',
-          sectionId: 'eu-2020', connectorId: 'internal-slot-20', mobility: 'leveling-feet' as const,
-          topPanel: 'wood' as const, shelfPanel: 'wood' as const, bottomPanel: 'wood' as const,
-        };
-      case '🛒 小推车':
-        // 黄金锚点④：光轴夹缝推车 350×260×880（柱75cm+脚轮堆叠13cm，随构/21 案例7）
-        return {
-          ...base, scene: 'diy-furniture' as const, width: 350, depth: 260, height: 880, shelfCount: 2,
-          sectionId: 'shaft-8', connectorId: 'cross-clamp-8', mobility: 'caster' as const,
-          loadKg: 8, shelfPanel: 'wood' as const, bottomPanel: 'wood' as const,
-        };
-      default:
-        return { ...base, scene: 'workbench' as const, width: 700, depth: 650, height: 1100, shelfCount: 1 };
-    }
-  };
-
+  /** AI 意图一轮（用例逻辑在 app/use-cases/intent-turn.ts）：UI 只负责状态更新 */
   const runIntent = async () => {
     if (!aiText.trim() || aiBusy) return;
     const userMsg = aiText.trim();
@@ -249,60 +209,16 @@ export default function App() {
     setChat((c) => [...c, { role: 'user', text: userMsg }]);
     setAiText('');
     try {
-      // 多句记忆：近10轮对话 + 完整方案状态（含抽屉/中柱/颜色）+ 降级历史，模型可跨轮指代
-      const history = chat.slice(-10).map((m) => ({
-        role: (m.role === 'ai' ? 'assistant' : 'user') as 'assistant' | 'user',
-        content: m.text,
-      }));
-      const stateJson = aiResult ? `\n[当前方案参数] ${JSON.stringify({
-        width: spec.width, depth: spec.depth, height: spec.height,
-        loadKg: spec.loadKg, loadType: spec.loadType, mobility: spec.mobility,
-        layers: spec.shelfCount + 1, topPanel: spec.topPanel, shelfPanel: spec.shelfPanel,
-        drawerCount: spec.drawerCount, drawerKind: spec.drawerKind,
-        centerColumn: spec.partitions ? `${spec.partitions.cols.length}列分区(${spec.partitions.cols.map((c) => c?.type ?? '空').join('/')})`
-          : spec.centerColumn ? `双列分区(左${spec.centerColumn.left?.type ?? '空'}/右${spec.centerColumn.right?.type ?? '空'})` : undefined,
-        profileColor: spec.profileColor, archetype: spec.archetype,
-        workbenchDeskTopHeightMm: spec.workbenchDeskTopHeightMm,
-        workbenchLowerZoneRatio: spec.workbenchLowerZoneRatio,
-        workbenchUpperShelfDepthRatio: spec.workbenchUpperShelfDepthRatio,
-      })}` : '';
-      const unsupNote = unsupportedSaved.length > 0
-        ? `\n[此前已降级记录（用户再提及时告知仍不支持或按新能力生成）：${unsupportedSaved.join('，')}]`
-        : '';
-      const manualNote = manualChanges.size > 0
-        ? `\n[用户手动锁定项，除非本轮明确改口否则保持：${[...manualChanges.values()].join('，')}]`
-        : '';
-      const extraction = await extractIntent(userMsg + stateJson + unsupNote + manualNote, history);
-      const result = intentToSpec(extraction, kb);
-      // 新物件判定：产品类型变化 = 全新方案，解除旧锁定/降级历史，防止旧手动值污染新方案
-      const newProduct = lastProductType != null && extraction.productType !== 'other'
-        && !!extraction.productType && extraction.productType !== lastProductType;
-      if (extraction.productType && extraction.productType !== 'other') setLastProductType(extraction.productType);
-      const explicit = new Set(extraction._explicitFields ?? []);
-      const guarded = { ...result.spec };
-      const nextManual = newProduct ? new Map<string, string>() : new Map(manualChanges);
-      if (!newProduct) {
-        for (const key of manualChanges.keys()) {
-          const path = FIELD_TO_PATH[key];
-          if (path && explicit.has(path)) {
-            nextManual.delete(key);
-          } else {
-            (guarded as unknown as Record<string, unknown>)[key] = spec[key as keyof FrameSpec];
-          }
-        }
-      }
-      setManualChanges(nextManual);
-      setSpec(guarded);
-      setAiResult(result);
-      if (newProduct || result.unsupported.length) setUnsupportedSaved(result.unsupported);
-      const aiReply = [
-        `已更新方案：宽${guarded.width}×深${guarded.depth}×高${guarded.height}mm，${guarded.sectionId}，载荷${guarded.loadKg}kg`,
-        newProduct && manualChanges.size > 0 ? '🔓 检测到新物件类型，已解除此前手动锁定项' : '',
-        result.unsupported.length ? `🚧 已存入方案草稿但当前版本暂不支持：${result.unsupported.join('、')}` : '',
-        result.riskFlags.length ? `⚠ ${result.riskFlags[0]}` : '',
-        result.questions.length ? `❓ ${result.questions[0]}` : '参数已齐，可微调或导出清单',
-      ].filter(Boolean).join('\n');
-      setChat((c) => [...c, { role: 'ai', text: aiReply }]);
+      const turn = await runIntentTurn({
+        userMsg, chat, spec, hasActivePlan: !!aiResult,
+        unsupportedSaved, manualChanges, lastProductType,
+      }, kb);
+      setLastProductType(turn.productType);
+      setManualChanges(turn.nextManual);
+      setSpec(turn.guarded);
+      setAiResult(turn.result);
+      if (turn.newProduct || turn.result.unsupported.length) setUnsupportedSaved(turn.result.unsupported);
+      setChat((c) => [...c, { role: 'ai', text: turn.aiReply }]);
       setSelection(null);
     } catch (e) {
       setAiError((e as Error).message);
