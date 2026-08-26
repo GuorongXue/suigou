@@ -41,14 +41,14 @@ const SYSTEM_PROMPT = `你是一位资深机械结构工程师，负责把用户
 8. 载荷区分集中/均布：桌面放一台机器=concentrated，摆满杂物=distributed；拿不准=unknown
 9. _missing 按重要性排序：先安全相关（载荷/跨度/高度），再成本相关（系列/材质），最后外观
 10. 数字缺少单位、或无法确定对应宽/深/高哪个维度时（如"三段式 75 30 5"），dimensions 一律保持 null：把可能的解释写入 _assumptions，并在 _missing 中列出需确认的尺寸
-11. _explicitFields：列出本轮用户输入（最后一条消息）中明确提到或明确修改的字段路径，可选值："dimensions.width","dimensions.depth","dimensions.height","load.totalKg","load.type","mobility","scene","layers","panels"。仅基于最后一条用户消息判断，历史提过但本轮未提的不要列入
+11. _explicitFields：列出本轮用户输入（最后一条消息）中明确提到或明确修改的字段路径，可选值："dimensions.width","dimensions.depth","dimensions.height","load.totalKg","load.type","mobility","scene","layers","panels","hangRail"。仅基于最后一条用户消息判断，历史提过但本轮未提的不要列入
 12. environment.vibration：放置的设备本身会高速运动/振动时填 true（3D打印机尤其CoreXY结构如拓竹/Voron、激光雕刻机、CNC、缝纫机），并在 _assumptions 说明依据
 13. 水与电器同框（水桶/水槽/鱼缸 与 电茶炉/电器同时出现）→ _riskFlags 加 "water-electric"
 14. budgetSensitivity：用户说出预算金额或"便宜/性价比"→ high；"要好的/不差钱"→ low；未提→ unknown。预算金额写入 _assumptions（如"预算1000元"）
 15. panels.material 只能取枚举值；遇到枚举外材料（海洋板/PVC/金属网等）填 "other" 并在 _assumptions 记录原词，禁止归入相近枚举。例外：提到“挂架/挂钩/挂工具/洞洞板”功能的立面（侧板/背板）= pegboard（洞洞板是挂架功能的标准实现）
 16. panels 数量词展开：用户提到带数量的抽屉/门/板材（如"5个抽屉"、"两个门"、"三块侧板"），必须在 panels 数组中输出对应数量的条目（每条一个对象；Schema 无数值/qty 字段，不能合并为一条）。"5个抽屉"→ 5 条 {"material":"wood","position":"drawer"}。注意区分："X层"一般指搁板层数→只填 layers: X；但"X层抽屉柜/抽屉塔"的"层"=抽屉个数→应展开为 X 条 drawer 条目（position: "drawer"）。"X个抽屉/门/侧板"始终展开到 panels 数组。⚠ 展开抽屉到 panels 时禁止同时填 layers（避免 shelfCount 与 drawerCount 双重计数）；只有真正的搁板层数才填 layers
 17. 小推车/餐车/夹缝置物车/移动收纳车 = productType "cart"（推车隐含移动需求，mobility 未另说明时填 caster）。materialSystem 判定：用户提到光轴/圆钢/圆棒/不锈钢杆 = "shaft"；提到铝型材/2020/3030/4040 = "aluminum"；未提 = "unknown"（cart 未提材料时后端默认光轴体系）。光轴体系不支持抽屉/门/分区，若用户同时要求应写入 _missing 提醒确认
-18. hangRail：用户提到挂杆/挂钩横杆/挂桶/毛巾杆/挂 S 钩时填 true（小推车 2.0 版前侧挂物横轨）；未提填 null
+18. hangRail：用户提到挂杆/挂钩横杆/挂桶/毛巾杆/挂 S 钩时填 true（小推车 2.0 版前侧挂物横轨）；明确说不要/去掉挂杆填 false；未提填 null（当前方案参数里已有 hangRail:true 且本轮未提→继承填 true）
 
 Schema：
 {

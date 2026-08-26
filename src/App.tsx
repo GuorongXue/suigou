@@ -122,6 +122,7 @@ const FIELD_NAMES: Record<string, string> = {
   loadType: '载荷分布', scene: '场景', highRisk: '高风险', mobility: '移动性',
   workbenchDeskTopHeightMm: '主桌面高度', workbenchUpperShelfDepthRatio: '上层浅搁板深度占比',
   sectionId: '截面', connectorId: '连接件', topPanel: '顶面板', shelfPanel: '隔板材质', bottomPanel: '底板', doorPanel: '门板',
+  hangRail: '挂杆横轨', brace: '斜撑', drawerCount: '抽屉层数', ledStrip: 'LED灯条', profileColor: '型材颜色',
 };
 
 const DRAFT_KEY = 'suigou_draft_v1';

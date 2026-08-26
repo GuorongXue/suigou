@@ -15,6 +15,7 @@ const FIELD_TO_PATH: Record<string, string> = {
   loadKg: 'load.totalKg', loadType: 'load.type', mobility: 'mobility',
   shelfCount: 'layers', scene: 'scene', highRisk: 'scene',
   topPanel: 'panels', shelfPanel: 'panels',
+  hangRail: 'hangRail',
 };
 
 export interface IntentTurnInput {
@@ -53,6 +54,7 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase): 
     centerColumn: spec.partitions ? `${spec.partitions.cols.length}列分区(${spec.partitions.cols.map((c) => c?.type ?? '空').join('/')})`
       : spec.centerColumn ? `双列分区(左${spec.centerColumn.left?.type ?? '空'}/右${spec.centerColumn.right?.type ?? '空'})` : undefined,
     profileColor: spec.profileColor, archetype: spec.archetype,
+    hangRail: spec.hangRail,
     workbenchDeskTopHeightMm: spec.workbenchDeskTopHeightMm,
     workbenchLowerZoneRatio: spec.workbenchLowerZoneRatio,
     workbenchUpperShelfDepthRatio: spec.workbenchUpperShelfDepthRatio,
