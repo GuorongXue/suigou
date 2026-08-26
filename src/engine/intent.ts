@@ -334,6 +334,12 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
     if (centerColumn) { unsupported.push('分区中柱（光轴体系不支持）'); centerColumn = undefined; }
     if (doorPanel !== 'none') { unsupported.push('门板（光轴体系无合页固定槽）'); doorPanel = 'none'; }
   }
+  // 挂杆横轨（光轴 2.0，案例7）：+1 根宽向全长轨 +2 十字件；铝体系诚实降级
+  const hangRail = ex.hangRail === true && isShaftSystem ? true : undefined;
+  if (ex.hangRail === true && !isShaftSystem) {
+    unsupported.push('挂杆横轨（光轴 2.0 专属，铝型材请改洞洞板+挂钩）');
+  }
+  if (hangRail) assumptions.push('挂杆横轨（2.0 版）：前柱外侧全长横轨 +1、十字件 +2，挂 S 钩/挂桶/毛巾（案例实证）');
   const shelfCount = drawerCountFinal > 0 ? 0
     : (ex.layers != null ? Math.max(0, Math.min(4, ex.layers - 1)) : 1);
   if (ex.layers == null && drawerCountFinal === 0) assumptions.push('层数未说明，按 1 层隔板假设');
@@ -382,6 +388,7 @@ export function intentToSpec(ex: Extraction, kb: KnowledgeBase): IntentResult {
       drawerCount: drawerCountFinal > 0 ? Math.min(5, drawerCountFinal) : undefined,
       drawerKind: drawerCountFinal > 0 ? 'ready-made' : undefined,
       centerColumn,
+      hangRail,
       brace: false,
     },
     assumptions,

@@ -70,6 +70,20 @@ export function buildShaftLayers(ctx: ShaftCtx): void {
   for (const ly of [shaftStack + s / 2, ...shelfLevels, H - 3 * s / 2]) addShaftLayer(ctx, ly);
 }
 
+/** 2.0 版挂杆横轨（案例7 BOM：35cm 轨+1、十字件+2）：前柱外侧全长 X 轨，挂物悬空不碰层板 */
+export function addShaftHangRail(ctx: ShaftCtx): void {
+  const { spec, W, H, s, secId, zFront, postAt, addMember, addJoint } = ctx;
+  if (!spec.hangRail) return;
+  const y = H - 3 * s / 2 - 80;   // 顶层 X 轨下方 80mm：S 钩/挂桶有悬挂净空
+  const zRail = zFront + s;       // 柱外侧（层轨在内侧，挂轨向外错一杆径）
+  const beamId = addMember({ role: 'beam-x', sectionId: secId, length: W, position: [0, y, zRail], axis: 'x' });
+  for (const outward of [1, -1] as const) {
+    const px = outward * (W / 2 - s / 2);
+    addJoint({ position: [px, y, (zFront + zRail) / 2], beamAxis: 'x', outward, ySide: 1,
+      beamMemberId: beamId, postMemberId: postAt.get(`${px},${zFront}`)! });
+  }
+}
+
 /** 板材搁在双轨上（重力定位+防滑垫，零打孔，案例：藤编篮搁轨） */
 export function addShaftPanels(ctx: ShaftCtx): void {
   const { spec, W, D, s, H, shaftStack, shelfLevels, panelSpec, panels, mounts, nextPanelId, nextMountId } = ctx;

@@ -53,7 +53,11 @@ export function buildAssemblySteps(model: FrameModel, kb: KnowledgeBase): Assemb
     const clampCount = model.joints.length;
     const casterMts = model.mounts.filter((m) => m.method === 'caster-stem' && m.fasteners.length);
     const restPanels = model.mounts.filter((m) => m.targetType === 'panel');
-    const layerYs = [...new Set(model.joints.map((j) => Math.round(j.position[1])))].sort((a, b) => a - b);
+    // 挂杆横轨（2.0）：前柱外侧（|z| 超出框外缘），不参与层配对，单独成步
+    const hangRails = model.members.filter((m) => m.role === 'beam-x' && Math.abs(m.position[2]) > model.spec.depth / 2);
+    const hangYs = new Set(hangRails.map((m) => Math.round(m.position[1])));
+    const layerYs = [...new Set(model.joints.map((j) => Math.round(j.position[1])))]
+      .filter((y) => !hangYs.has(y)).sort((a, b) => a - b);
     add('识别与清点', model.cutList.map((c) => `${c.partNo}×${c.qty}`), [],
       [], '对照切割清单核对光轴根数与长度（光轴零打孔零攻牙，无需验孔）；清点十字连接件与顶丝螺钉');
     if (casterMts.length) {
@@ -74,6 +78,10 @@ export function buildAssemblySteps(model: FrameModel, kb: KnowledgeBase): Assemb
         add(`横轨层（高 ${y}mm）`, partOf(uniq(js.map((j) => j.beamMemberId))), [],
           ['内六角手升2mm'], `自上而下逐层锁紧（接点×${js.length}）；锁前量层高一致（案例步骤 4~5）`);
       }
+    }
+    if (hangRails.length) {
+      add('挂杆横轨（2.0）', partOf(hangRails.map((m) => m.id)), [],
+        ['内六角手升2mm'], '前柱外侧全长横轨锁紧（顶层下方 80mm）：挂 S 钩/挂桶/毛巾；十字件已在步骤 2 穿入');
     }
     if (casterMts.length) {
       add('万向轮', [`M10 万向轮×${casterMts.length}`], aggFast(casterMts).filter((f) => f.includes('万向轮')),

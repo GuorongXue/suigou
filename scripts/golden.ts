@@ -618,7 +618,48 @@ console.log(failures ? `\n== 17. 黄金锚点④光轴小推车（跳过） ==` 
   }, kb);
   if (rd.spec.drawerCount != null || rd.spec.doorPanel !== 'none') fail('光轴体系抽屉/门应被裁剪');
   if (!rd.unsupported.some((u) => u.includes('抽屉')) || !rd.unsupported.some((u) => u.includes('门板'))) fail(`降级项应含抽屉与门板，实际：${rd.unsupported.join('、')}`);
-  if (!failures) ok(`黄金锚点④对齐通过：柱750×4(不落地) · X轨350×8/Z轨260×8全长 · 错层+8 · 零加工零钻孔 · 接线器+M10轮×4 · cart意图默认光轴 · 抽屉/门诚实降级`);
+  // 2.0 版挂杆横轨（案例7 BOM：35cm 轨+1、十字件+2）：X轨件号 +1、接点 +2、仍零加工；挂轨在框外缘外侧
+  const cart2 = generateFrame({
+    width: 350, depth: 260, height: 880, scene: 'diy-furniture', shelfCount: 2,
+    sectionId: 'shaft-8', connectorId: 'cross-clamp-8', mobility: 'caster', hangRail: true,
+    topPanel: 'none', shelfPanel: 'wood', bottomPanel: 'wood', backPanel: 'none', leftPanel: 'none', rightPanel: 'none',
+    loadKg: 8, loadType: 'distributed', highRisk: false, brace: false,
+  }, kb);
+  const railX2 = cart2.cutList.find((c) => c.length === 350 && c.sectionId === 'shaft-8' && cart2.members.some((m) => m.role === 'beam-x'));
+  if (!railX2 || railX2.qty !== 9) fail(`2.0 版 X 向轨应 350×9（+1 挂杆），实际 ${railX2?.qty}`);
+  if (cart2.joints.length !== cart.joints.length + 2) fail(`2.0 版十字件应 +2，实际 ${cart.joints.length}→${cart2.joints.length}`);
+  if (cart2.machining.length !== 0) fail('2.0 版挂杆仍应零加工');
+  const hangBeam = cart2.members.find((m) => m.role === 'beam-x' && Math.abs(m.position[2]) > 130);
+  if (!hangBeam || hangBeam.length !== 350) fail('挂杆应为前柱外侧全长 X 轨（|z| 超出框外缘）');
+  // 铝体系诚实降级：hangRail 忽略 + warning
+  const alumHang = generateFrame({
+    width: 800, depth: 400, height: 1500, scene: 'diy-furniture', shelfCount: 2,
+    sectionId: 'eu-3030', connectorId: 'corner-bracket-30', mobility: 'fixed', hangRail: true,
+    topPanel: 'none', shelfPanel: 'wood', bottomPanel: 'none', backPanel: 'none', leftPanel: 'none', rightPanel: 'none',
+    loadKg: 30, loadType: 'distributed', highRisk: false, brace: false,
+  }, kb);
+  if (!alumHang.warnings.some((w) => w.includes('挂杆'))) fail('铝体系 hangRail 应降级 warning');
+  if (alumHang.members.some((m) => Math.abs(m.position[2]) > 200)) fail('铝体系不应生成挂杆构件');
+  // 意图链路：ex.hangRail=true + 光轴 → spec.hangRail；铝 → unsupported
+  const rh = intentToSpec({
+    productType: 'cart', materialSystem: 'shaft', hangRail: true,
+    dimensions: { width: null, depth: null, height: null, unit: 'mm' },
+    load: { totalKg: null, type: 'unknown', description: '' }, scene: 'diy-furniture',
+    mobility: 'caster', stiffnessNeed: 'unknown', environment: { humid: null, outdoor: null, vibration: null },
+    panels: [], appearance: { color: null, hiddenConnectorsPreferred: null },
+    budgetSensitivity: 'unknown', layers: null, _missing: [], _assumptions: [], _riskFlags: [],
+  }, kb);
+  if (rh.spec.hangRail !== true) fail('光轴意图 hangRail 应透传');
+  const rhAlum = intentToSpec({
+    productType: 'shelf', materialSystem: 'aluminum', hangRail: true,
+    dimensions: { width: null, depth: null, height: null, unit: 'mm' },
+    load: { totalKg: null, type: 'unknown', description: '' }, scene: 'diy-furniture',
+    mobility: 'unknown', stiffnessNeed: 'unknown', environment: { humid: null, outdoor: null, vibration: null },
+    panels: [], appearance: { color: null, hiddenConnectorsPreferred: null },
+    budgetSensitivity: 'unknown', layers: null, _missing: [], _assumptions: [], _riskFlags: [],
+  }, kb);
+  if (rhAlum.spec.hangRail != null || !rhAlum.unsupported.some((u) => u.includes('挂杆'))) fail(`铝意图 hangRail 应降级，实际：${rhAlum.unsupported.join('、')}`);
+  if (!failures) ok(`黄金锚点④对齐通过：柱750×4(不落地) · X轨350×8/Z轨260×8全长 · 错层+8 · 零加工零钻孔 · 接线器+M10轮×4 · cart意图默认光轴 · 抽屉/门诚实降级 · 2.0挂杆(+1轨+2十字件/铝降级)`);
 }
 
 console.log(failures ? `\n✖ 失败 ${failures} 项` : '\n✓ 全部通过');

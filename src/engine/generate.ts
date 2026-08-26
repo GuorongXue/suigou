@@ -1,7 +1,7 @@
 import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameSpec, FrameModel, Member, Joint, MachiningOp, PanelItem, PanelMaterial, MountItem, AccessoryItem, PanelListItem, PartOp, CenterColumnType } from './types';
 import { validateFrame } from './validate';
-import { assertShaftCapability, buildShaftLayers, addShaftPanels, addShaftCasters, type ShaftCtx } from './topology/shaft';
+import { assertShaftCapability, buildShaftLayers, addShaftHangRail, addShaftPanels, addShaftCasters, type ShaftCtx } from './topology/shaft';
 import { buildAluminumTopology, type AlumCtx } from './topology/aluminum';
 import { buildPanels, makeMountFasteners, type PanelsCtx } from './topology/panels';
 
@@ -190,7 +190,9 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
       addPost(x, z, shaftStack, H);
     }
     buildShaftLayers(shaftCtx());
+    addShaftHangRail(shaftCtx());
   } else {
+    if (spec.hangRail) warnings.push('挂杆横轨为光轴体系 2.0 专属（十字件夹持），铝型材请改用洞洞板+挂钩，已忽略');
     const alumCtx: AlumCtx = {
       spec, W, D, H, s, bh, beamDrop, secId: sec.id, beamSecId: beamSec.id,
       lengthOffset: conn.lengthOffset, beamX, beamZ, innerBottomY, innerClearH,

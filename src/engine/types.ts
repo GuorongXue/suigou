@@ -64,6 +64,8 @@ export interface FrameSpec {
   profileColor?: 'silver' | 'black' | 'gold';
   /** LED 灯条：顶框前梁下槽内嵌（mat-004） */
   ledStrip?: boolean;
+  /** 挂杆横轨（光轴 2.0 版，案例7 BOM：35cm 轨+1、十字件+2）：前柱外侧全长横轨，挂 S 钩/挂桶/毛巾 */
+  hangRail?: boolean;
   /** 正面单开门（槽装合页+磁吸+把手） */
   doorPanel?: PanelMaterial;
   /** 门铰链侧（全局门与分区门默认共用）：默认左铰右开 */
