@@ -1,2 +1,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, 'Segoe UI', sans-serif; overflow: hidden; }
+
+/* 深色模式（22号 P2）：整站反色+色相回旋（保持色相语义：蓝仍是蓝、红仍是红）；
+   3D 画布/导航块二次反色抵消，渲染保持真实材质色 */
+.dark-root { filter: invert(1) hue-rotate(180deg); }
+.dark-root canvas { filter: invert(1) hue-rotate(180deg); }

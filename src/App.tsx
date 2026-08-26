@@ -189,6 +189,11 @@ export default function App() {
   const [hasKey, setHasKey] = useState(() => !!getApiKey());
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  // 深色模式（22号 P2）：整站反色+色相回旋，3D 画布二次反色还原真实渲染色
+  const [dark, setDark] = useState(() => localStorage.getItem('suigou_dark') === '1');
+  useEffect(() => { localStorage.setItem('suigou_dark', dark ? '1' : '0'); }, [dark]);
+  // 方案 A/B 对比（22号 P2）：定格当前方案为 A，改参后与当前方案差值对比，可一键回滚
+  const [compareA, setCompareA] = useState<{ spec: FrameSpec; total: number; weightKg: number | null; members: number; status: string } | null>(null);
 
   useEffect(() => {
     const unsupported = aiResult?.unsupported ?? unsupportedSaved;
@@ -529,7 +534,7 @@ export default function App() {
   }, [model, errCount]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: '#f5f6f8' }}>
+    <div className={dark ? 'dark-root' : undefined} style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: '#f5f6f8' }}>
       {/* ═══════ 顶栏：品牌 + 预设 + 状态 + 导出 ═══════ */}
       <header style={{ height: 42, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', background: '#fff', borderBottom: '1px solid #e2e5ea', fontSize: 12, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
         <b style={{ fontSize: 15, color: '#1a1a2e' }}>随构</b>
@@ -546,6 +551,7 @@ export default function App() {
           </span>
         )}
         {model && <span style={{ color: '#888', fontSize: 11 }}>{model.totals.memberCount} 根 · {model.totals.weightKg != null && `${model.totals.weightKg.toFixed(1)} kg`} · ¥{model.totals.priceCny?.toFixed(0) ?? '?'}</span>}
+        <button onClick={() => setDark((d) => !d)} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 12, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', cursor: 'pointer' }}>{dark ? '☀️' : '🌙'}</button>
         <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: '#666', cursor: 'pointer' }}>新建</button>
         <button onClick={exportCutList} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出切割清单 CSV'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>切割</button>
         <button onClick={exportDxf} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出 DXF 图纸（R12，全件号平铺）'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>DXF</button>
@@ -894,6 +900,35 @@ export default function App() {
             <div style={{ padding: 12, overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
               {model ? (
                 <>
+                  {/* 方案 A/B 对比：定格 A → 改参 → 差值对比/回滚 */}
+                  {compareA ? (
+                    <div style={{ background: '#f0f6ff', border: '1px solid #c9dcf5', borderRadius: 5, padding: '6px 8px', marginBottom: 8, fontSize: 11 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                        <b style={{ color: '#1e5eb2' }}>⚖ 对比 A 已定格</b>
+                        <span>
+                          <span onClick={() => { setSpec(compareA.spec); setSelection(null); }} style={{ cursor: 'pointer', color: '#1e6fff', marginRight: 8 }}>恢复A</span>
+                          <span onClick={() => setCompareA(null)} style={{ cursor: 'pointer', color: '#c0392b' }}>清除</span>
+                        </span>
+                      </div>
+                      {([
+                        ['价格', `¥${compareA.total.toFixed(0)}`, `¥${model.totals.cost.total.toFixed(0)}`, model.totals.cost.total - compareA.total, (d: number) => `¥${Math.abs(d).toFixed(0)}`],
+                        ['重量', compareA.weightKg != null ? `${compareA.weightKg.toFixed(1)}kg` : '?', model.totals.weightKg != null ? `${model.totals.weightKg.toFixed(1)}kg` : '?', (model.totals.weightKg ?? 0) - (compareA.weightKg ?? 0), (d: number) => `${Math.abs(d).toFixed(1)}kg`],
+                        ['构件', `${compareA.members}根`, `${model.totals.memberCount}根`, model.totals.memberCount - compareA.members, (d: number) => `${Math.abs(d)}根`],
+                      ] as const).map(([label, a, b, d, fmt]) => (
+                        <div key={label} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: '#666' }}>{label}</span>
+                          <span>A {a} → 当前 {b}{Math.abs(d) > 0.05 && <b style={{ color: d > 0 ? '#c0392b' : '#2f855a', marginLeft: 4 }}>{d > 0 ? '↑' : '↓'}{fmt(d)}</b>}</span>
+                        </div>
+                      ))}
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: '#666' }}>状态</span><span>A {compareA.status} → {model.status}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <button onClick={() => setCompareA({ spec, total: model.totals.cost.total, weightKg: model.totals.weightKg, members: model.totals.memberCount, status: model.status })}
+                      title="定格当前方案为对比基准 A，之后改参数实时看价格/重量/构件差值，可一键回滚"
+                      style={{ width: '100%', marginBottom: 8, padding: '4px 0', border: '1px dashed #c9d2e0', borderRadius: 5, background: '#fff', color: '#3769b2', cursor: 'pointer', fontSize: 11 }}>⚖ 定格当前方案为对比 A</button>
+                  )}
                   {model.warnings.map((w) => (
                     <div key={w} style={{ color: '#b7791f', background: '#fffbeb', padding: '5px 8px', borderRadius: 4, marginBottom: 6, fontSize: 11 }}>⚠ {w}</div>
                   ))}
