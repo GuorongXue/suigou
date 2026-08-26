@@ -390,9 +390,11 @@ console.log(failures ? `\n== 12. 黄金锚点①工具柜（跳过） ==` : '== 
     sectionId: 'eu-2020', connectorId: 'internal-slot-20', mobility: 'leveling-feet',
     topPanel: 'wood', topPanelMode: 'recessed',
     shelfPanel: 'wood', bottomPanel: 'wood', backPanel: 'none', leftPanel: 'none', rightPanel: 'none',
-    loadKg: 30, loadType: 'distributed', highRisk: false,
+    loadKg: 20, loadType: 'distributed', highRisk: false,
     centerColumn: { offsetRatio: 0.67, left: { type: 'drawer', count: 4, kind: 'turnover-box' }, right: { type: 'shelf', count: 2 } },
   }, kb);
+  // 锚点必须可制造：周转箱轻载 20kg=2020 档位上限（sel-001），分区后最大列净跨 ≤600
+  if (cabinet.status === 'invalid') fail(`锚点①不应 invalid：${cabinet.checks.filter((c) => c.level === 'error').map((c) => c.ruleId).join(',')}`);
   const posts = cabinet.members.filter((m) => m.role === 'post');
   const outerPosts = posts.filter((p) => p.length === 810);
   const centerPosts = posts.filter((p) => Math.abs(p.position[0] - 107) < 5);
