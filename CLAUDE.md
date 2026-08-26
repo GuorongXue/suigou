@@ -18,7 +18,8 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
   - `sections/`（截面 2020/3030/4040）、`connectors/`（角码/锚式/内置/三通/内置角槽）、`rules/`、`tests/golden.yaml`
   - `archetypes.yaml`：真实物件尺寸档位（电脑桌/置物架/衣柜/鞋柜/鱼缸架/抽屉塔）
   - `panels.yaml`（板材+固定档位）、`fasteners.yaml`（SKU 单价）
-- `src/engine/`：`extract.ts`(LLM抽取) → `intent.ts`(意图→FrameSpec) → `generate.ts`(确定性生成) → `validate.ts`(校验) → `select.ts`(选型)/`golden.ts`/`assembly.ts`/`nesting.ts`
+- `src/engine/`：`extract.ts`(LLM抽取) → `intent.ts`(意图→FrameSpec) → `generate.ts`(确定性生成，拓扑分派到 `topology/aluminum.ts`/`topology/shaft.ts`/`topology/panels.ts`) → `validate.ts`(校验) → `select.ts`(选型)/`golden.ts`/`assembly.ts`/`nesting.ts`
+- `src/app/use-cases/`：Application 层纯函数用例（`exports.ts` 导出四件套、`intent-turn.ts` AI 对话一轮、`presets.ts` 样例预设），DTO 进出不碰 React 状态
 - `src/knowledge/loader.ts`：浏览器侧知识库装载；`scripts/kb-node.ts`：Node CLI 侧（两处都要同步改）
 - `src/viewer/Viewer.tsx`：Three.js 渲染；`src/App.tsx`：工作台 UI
 
@@ -38,6 +39,7 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - **mobility 三态**：fixed / leveling-feet(调平地脚) / caster(脚轮)，后两者拧入落地柱底端 M8 攻牙。
 - **板材固定按板厚分档**：6mm→corner-flat，12mm→shelf-support(平嵌隐形)，15-18mm→t-nut-screw，脆性板→gasket-clamp。
 - **抽屉两方案**：成品抽屉+反弹轨(家具无拉手) / 周转箱+三折轨(工具)。- **光轴体系（案例7 小推车）**：shaft-8 圆截面+cross-clamp-8 十字夹持。梁长=外尺寸全长（无−2×柱宽修正）；错层搭接（Z轨=X轨+8）；柱不落地（总高=最长光轴+13cm，caster 堆叠130）；零加工零钻孔（板搁双轨）；接线器+M10轮；EI≈2020的8.6% 仅适篮筐级轻载；workbench/分区/抽屉阻断，侧板/门/斜撑降级 warning；AI：cart 默认光轴/10kg/万向轮。
+- **光轴 2.0 挂杆横轨 `hangRail`**（案例7 BOM：35cm 轨+1、十字件+2）：前柱外侧全长 X 轨（顶层下方80mm 悬挂净空，z 向外错一杆径），挂 S 钩/挂桶/毛巾；铝体系双层诚实降级（intent unsupported + generate warning）；抽取规则 18。
 ## Golden 黄金锚点（生成 BOM 必须与真实产品对齐，改动不能破坏）
 
 1. 极简桌 1342×545×740 → 1302×4 / 505×3 / 740×4 + 凹嵌桌面
@@ -61,4 +63,6 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - 多列分区 `partitions`：N 列 = N−1 中柱（centerColumn 为两列特例自动归一）；分区中柱是通长梁支点——val-001/002 有效跨度 = 最大列净跨
 - 中柱分区几何：列中心必须用 `(colXLeft+colXRight)/2`（不能 `colXLeft+colWidth/2`，偏 s/2）；门宽 `colWidth+2s` 居中真正中点（commit 7722d7d）
 - ~~STEP 导出~~ ✅ replicad v1.0 Worker 惰性加载 wasm：src/engine/sectionOutline.ts 共享轮廓（THREE/STEP 同源）→ draw→extrude→compound→blobSTEP（Y-up 转 Z-up）；3dviewer.net 实测 3.08MB、外包尺寸与设计精确一致、每根型材独立实体
-- ~~光轴体系~~ ✅ 2026-08-21 案例7 全链路（golden 第17节锚点④）；待办：藤编篮/收纳篮成品 SKU 配件化（搁双轨语义）、十字件 3D 造型精化、2.0 版挂桶横杆
+- ~~光轴体系~~ ✅ 2026-08-21 案例7 全链路（golden 第17节锚点④）；~~2.0 版挂桶横杆~~ ✅ 2026-08-25 hangRail 全链路；待办：藤编篮/收纳篮成品 SKU 配件化（搁双轨语义）、十字件 3D 造型精化
+- ~~22号 UX P2~~ ✅ 2026-08-25 方案 A/B 对比（右栏定格基准A→差值对比→一键恢复）+ 深色模式（整站反色+色相回旋，canvas 二次反色保真）；22号评审全部清零
+- 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；剩：M9 PyNite
