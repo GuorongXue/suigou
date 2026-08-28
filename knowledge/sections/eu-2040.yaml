@@ -31,3 +31,6 @@ section:
     # inferred：公开目录典型值；ix=强轴（立放抗竖直弯），iy=弱轴
     momentOfInertia: { ix: 6.0e4, iy: 1.4e4, range: [5.5e4, 6.6e4] }
     elasticModulus: 6.9e4    # MPa 6063-T5
+    yieldStrength: 150       # MPa 6063-T5
+    shearModulus: 25900      # MPa
+    density: 2700            # kg/m³

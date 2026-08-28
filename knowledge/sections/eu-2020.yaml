@@ -29,3 +29,6 @@ section:
     # v0.2 行家评审：默认值+range，厂家间差20%~50%，正式设计用 brandOverrides
     momentOfInertia: { ix: 0.7e4, iy: 0.7e4, range: [0.6e4, 0.8e4] }   # mm^4
     elasticModulus: 6.9e4    # MPa 6063-T5
+    yieldStrength: 150       # MPa 6063-T5 典型值（保守下限）
+    shearModulus: 25900      # MPa G=E/(2*(1+ν)), ν=0.33
+    density: 2700            # kg/m³ 铝

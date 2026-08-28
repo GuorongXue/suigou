@@ -27,3 +27,6 @@ section:
     # EI 约为 2020 铝型材的 8.6% → 只适合小跨度轻载（篮筐级），挠度校验自然限界
     momentOfInertia: { ix: 201, iy: 201 }
     elasticModulus: 2.06e5
+    yieldStrength: 355       # MPa 45# 钢（抗拉≥600，屈服≥355）
+    shearModulus: 80000      # MPa 钢 ν=0.3
+    density: 7850            # kg/m³ 钢

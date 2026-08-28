@@ -29,3 +29,6 @@ section:
   mechanics:
     momentOfInertia: { ix: 3.3e4, iy: 3.3e4, range: [3.0e4, 3.8e4] }
     elasticModulus: 6.9e4
+    yieldStrength: 150       # MPa 6063-T5
+    shearModulus: 25900      # MPa
+    density: 2700            # kg/m³

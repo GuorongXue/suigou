@@ -26,3 +26,6 @@ section:
   mechanics:
     momentOfInertia: { ix: 8.8e4, iy: 8.8e4, range: [8.0e4, 10.0e4] }   # 重型系列可超10 cm⁴
     elasticModulus: 6.9e4
+    yieldStrength: 150       # MPa 6063-T5
+    shearModulus: 25900      # MPa
+    density: 2700            # kg/m³

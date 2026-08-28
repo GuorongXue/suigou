@@ -47,6 +47,12 @@ export interface Section {
   mechanics: {
     momentOfInertia: { ix: number; iy: number; range?: [number, number] };
     elasticModulus: number;
+    /** 材料屈服强度 MPa（6063-T5 典型值 ~150，45# 钢 ~355）；缺省时按材料推断 */
+    yieldStrength?: number;
+    /** 剪切模量 MPa（缺省时 G=E/(2*(1+ν))，铝 ν=0.33） */
+    shearModulus?: number;
+    /** 材料密度 kg/m³（缺省时按材料推断：铝 2700，钢 7850） */
+    density?: number;
   };
 }
 
