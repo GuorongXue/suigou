@@ -1,6 +1,7 @@
 import { loadKbNode } from './kb-node';
 import { runGolden } from '../src/engine/golden';
 import { generateFrame } from '../src/engine/generate';
+import { deriveDesignCase } from '../src/engine/designCase';
 import type { FrameSpec } from '../src/engine/types';
 
 /**
@@ -662,6 +663,32 @@ console.log(failures ? `\n== 17. 黄金锚点④光轴小推车（跳过） ==` 
   }, kb);
   if (rhAlum.spec.hangRail != null || !rhAlum.unsupported.some((u) => u.includes('挂杆'))) fail(`铝意图 hangRail 应降级，实际：${rhAlum.unsupported.join('、')}`);
   if (!failures) ok(`黄金锚点④对齐通过：柱750×4(不落地) · X轨350×8/Z轨260×8全长 · 错层+8 · 零加工零钻孔 · 接线器+M10轮×4 · cart意图默认光轴 · 抽屉/门诚实降级 · 2.0挂杆(+1轨+2十字件/铝降级)`);
+}
+
+console.log(failures ? `\n== 18. FEA 结构有限元（跳过） ==` : '== 18. FEA 结构有限元 ==');
+{
+  const { solveFEA } = await import('../src/engine/fea');
+  // FEA 验证：有斜撑框架应力分析 + 无斜撑框架回退
+  const braced = generateFrame({
+    width: 600, depth: 400, height: 800, scene: 'diy-furniture', shelfCount: 1,
+    sectionId: 'eu-3030', connectorId: 'corner-bracket-30', brace: true,
+    topPanel: 'none', shelfPanel: 'none', bottomPanel: 'none',
+    loadKg: 50, loadType: 'distributed', highRisk: false, mobility: 'fixed',
+    backPanel: 'none', leftPanel: 'none', rightPanel: 'none',
+  }, kb);
+  const dc = deriveDesignCase(braced.spec, kb);
+  const fea = solveFEA(braced, kb, dc);
+  if (!fea.ok) fail(`有斜撑框架 FEA 求解失败：${fea.errorMessage}`);
+  if (fea.elementCount < 20) fail(`FEA 单元数过少：${fea.elementCount}（偏置短杆未创建）`);
+  if (fea.maxUtilization > 1.0) fail(`FEA 应力超限：${(fea.maxUtilization * 100).toFixed(0)}%`);
+  // 无斜撑框架应回退（FEA 返回 ok=false）
+  const unbraced = generateFrame({
+    ...braced.spec, brace: false,
+  }, kb);
+  const dcU = deriveDesignCase(unbraced.spec, kb);
+  const feaU = solveFEA(unbraced, kb, dcU);
+  if (feaU.ok) fail('无斜撑框架 FEA 应回退（返回 ok=false）');
+  ok(`FEA 结构有限元通过：有斜撑 ${fea.nodeCount}节点/${fea.elementCount}单元 · 利用率 ${(fea.maxUtilization * 100).toFixed(0)}% · 无斜撑正确回退`);
 }
 
 console.log(failures ? `\n✖ 失败 ${failures} 项` : '\n✓ 全部通过');

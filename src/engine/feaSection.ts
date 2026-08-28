@@ -84,7 +84,7 @@ function estimateAreaFromInertia(sec: Section): number {
  * - 方管铝型材：闭口主导，J ≈ (Ix+Iy)/2.5（偏保守下界）
  * - 矩形梁（2040 立放）：Ix≠Iy，取弱轴方向控制
  */
-function estimateTorsionConstant(sec: Section, A: number, Ix: number, Iy: number): number {
+function estimateTorsionConstant(sec: Section, _A: number, Ix: number, Iy: number): number {
   if (sec.shape === 'round') {
     // 实心圆：J = πd⁴/32 = 2I（精确公式）
     return 2 * Ix;

@@ -1,6 +1,7 @@
 import type { KnowledgeBase } from '../knowledge/types';
 import type { FrameModel, CheckResult } from './types';
 import { deriveDesignCase, getSelectionEngine, allowedSpan } from './designCase';
+import { solveFEA } from './fea';
 
 /**
  * 校验管道（M3）：行家评审 v0.6 规则包的可执行子集。
@@ -30,7 +31,13 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     checks.push({ level: 'info', ruleId: 'con-005', message: '脚轮工况：设计载荷已按冲击系数 2.5 放大' });
   }
 
-  // ---- val-002 挠度校验：实际主承载面下方梁（取最长跨，载荷分到两根同向梁） ----
+  // ---- val-002 挠度校验：手挠公式（单梁简支假设，保守） ----
+  // 分区中柱是横梁的中间支点：有效跨度 = 最大列净跨（val-001/002 共用）
+  const parts = spec.partitions ?? (spec.centerColumn
+    ? { ratios: [spec.centerColumn.offsetRatio, 1 - spec.centerColumn.offsetRatio] } : null);
+  const innerW = spec.width - 2 * sec.size[0];
+  const maxColSpan = parts ? Math.max(...parts.ratios.map((r) => innerW * r)) : Infinity;
+  const spanNote = parts ? '（分区中柱支承，按最大列跨）' : '';
   const targetDeskTop = spec.workbenchDeskTopHeightMm ?? Math.min(spec.height, 740);
   const desktop = spec.scene === 'workbench'
     ? model.panels.filter((p) => p.mode === 'shelf-overlap' || p.mode === 'top-inset')
@@ -40,7 +47,6 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
         return Math.abs(aTop - targetDeskTop) - Math.abs(bTop - targetDeskTop);
       })[0]
     : undefined;
-  // 凹嵌板与承载梁同层（梁托板）；搭梁板的承载梁在板下方
   const loadBeamY = desktop
     ? (desktop.mode === 'top-inset'
       ? spec.height - beamH / 2
@@ -48,18 +54,12 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     : spec.height - beamH / 2;
   const topBeams = members.filter((m) => m.role !== 'post' && Math.abs(m.position[1] - loadBeamY) < 1);
   const longest = topBeams.reduce((a, b) => (b.length > a.length ? b : a), topBeams[0]);
-  // 分区中柱是横梁的中间支点：有效跨度 = 最大列净跨（val-001/002 共用）
-  const parts = spec.partitions ?? (spec.centerColumn
-    ? { ratios: [spec.centerColumn.offsetRatio, 1 - spec.centerColumn.offsetRatio] } : null);
-  const innerW = spec.width - 2 * sec.size[0];
-  const maxColSpan = parts ? Math.max(...parts.ratios.map((r) => innerW * r)) : Infinity;
   if (longest) {
     const L = Math.min(longest.length, maxColSpan);
-    const spanNote = parts ? '（分区中柱支承，按最大列跨）' : '';
-    const P = designLoadN / 2;   // 两根同向梁分担
+    const P = designLoadN / 2;
     const deflection = spec.loadType === 'concentrated'
-      ? (P * L ** 3) / (48 * E * I)                 // 集中：δ=PL³/48EI
-      : (5 * (P / L) * L ** 4) / (384 * E * I);     // 均布：δ=5qL⁴/384EI
+      ? (P * L ** 3) / (48 * E * I)
+      : (5 * (P / L) * L ** 4) / (384 * E * I);
     const limit = L / limitRatio;
     const affected = topBeams.filter((m) => m.length === longest.length).map((m) => m.id);
     if (deflection > limit) {
@@ -74,6 +74,36 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
       });
     } else {
       checks.push({ level: 'pass', ruleId: 'val-002', message: `挠度校验通过：${deflection.toFixed(2)}mm ≤ ${limit.toFixed(2)}mm（L/${limitRatio}）${spanNote}` });
+    }
+  }
+
+  // ---- val-007 应力/强度校核：FEA 轴力+双向弯曲组合应力 vs 屈服 ----
+  // 仅对有抗剪体系（斜撑/围板）的框架执行 FEA 应力分析
+  const hasShearSystem = spec.brace || (() => {
+    const sp = (m: string) => m !== 'none' && m !== 'wire-mesh';
+    return sp(spec.backPanel) || sp(spec.leftPanel) || sp(spec.rightPanel);
+  })();
+  if (hasShearSystem && kb.sections.find((s) => s.section.id === spec.sectionId)?.section.shape !== 'round') {
+    const fea = solveFEA(model, kb, dc);
+    if (fea.ok && fea.elementResults.length > 0) {
+      const safetyFactor = spec.highRisk ? 2.0 : 1.5;
+      const maxUtil = fea.maxUtilization;
+      const criticalElems = fea.elementResults.filter((el) => el.utilization > 0.8);
+      const criticalMemberIds = criticalElems.map((el) => el.memberId);
+      if (maxUtil > 1.0) {
+        const worst = fea.elementResults.reduce((a, b) => (b.utilization > a.utilization ? b : a));
+        checks.push({
+          level: 'error', ruleId: 'val-007', memberIds: criticalMemberIds,
+          message: `应力超限：最危险构件 ${worst.memberId} 应力 ${worst.maxStress.toFixed(1)}MPa > 允许 ${(worst.maxStress / worst.utilization).toFixed(1)}MPa（利用率 ${(worst.utilization * 100).toFixed(0)}%，安全系数 ${safetyFactor}）。建议升级截面或降低载重`,
+        });
+      } else if (maxUtil > 0.8) {
+        checks.push({
+          level: 'warn', ruleId: 'val-007', memberIds: criticalMemberIds,
+          message: `应力接近限值：最大利用率 ${(maxUtil * 100).toFixed(0)}%（安全系数 ${safetyFactor}），${criticalElems.length} 个构件余量不足20%`,
+        });
+      } else {
+        checks.push({ level: 'pass', ruleId: 'val-007', message: `应力校核通过：最大利用率 ${(maxUtil * 100).toFixed(0)}%（安全系数 ${safetyFactor}）· FEA ${fea.nodeCount}节点/${fea.elementCount}单元` });
+      }
     }
   }
 
