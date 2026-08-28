@@ -65,4 +65,5 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - ~~STEP 导出~~ ✅ replicad v1.0 Worker 惰性加载 wasm：src/engine/sectionOutline.ts 共享轮廓（THREE/STEP 同源）→ draw→extrude→compound→blobSTEP（Y-up 转 Z-up）；3dviewer.net 实测 3.08MB、外包尺寸与设计精确一致、每根型材独立实体
 - ~~光轴体系~~ ✅ 2026-08-21 案例7 全链路（golden 第17节锚点④）；~~2.0 版挂桶横杆~~ ✅ 2026-08-25 hangRail 全链路；待办：藤编篮/收纳篮成品 SKU 配件化（搁双轨语义）、十字件 3D 造型精化
 - ~~22号 UX P2~~ ✅ 2026-08-25 方案 A/B 对比（右栏定格基准A→差值对比→一键恢复）+ 深色模式（整站反色+色相回旋，canvas 二次反色保真）；22号评审全部清零
-- 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；剩：M9 PyNite
+- ~~M9 PyNite~~ ✅ 2026-08-28 TypeScript 直接刚度法 FEA 全链路：12×12 梁单元 + 立柱接点高度断开 + 刚性偏置短杆（E×100）+ 斜撑 tilt 支持 + Gaussian 消元求解；val-007 应力校核（有斜撑/围板时启用）；feaSection.ts 截面属性推导（A/J/G/屈服强度）；知识库补材料常数；golden 第18节验证
+- 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；M9 FEA 完成
