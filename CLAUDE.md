@@ -21,7 +21,14 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - `src/engine/`：`extract.ts`(LLM抽取) → `intent.ts`(意图→FrameSpec) → `generate.ts`(确定性生成，拓扑分派到 `topology/aluminum.ts`/`topology/shaft.ts`/`topology/panels.ts`) → `validate.ts`(校验) → `select.ts`(选型)/`golden.ts`/`assembly.ts`/`nesting.ts`
 - `src/app/use-cases/`：Application 层纯函数用例（`exports.ts` 导出四件套、`intent-turn.ts` AI 对话一轮、`presets.ts` 样例预设），DTO 进出不碰 React 状态
 - `src/knowledge/loader.ts`：浏览器侧知识库装载；`scripts/kb-node.ts`：Node CLI 侧（两处都要同步改）
-- `src/viewer/Viewer.tsx`：Three.js 渲染；`src/App.tsx`：工作台 UI
+- `src/viewer/Viewer.tsx`：Three.js 渲染
+- `src/App.tsx`：工作台 UI（806 行，主组件）；子组件已提取到 `src/components/`：
+  - `PartitionsConfig.tsx`：多列分区配置（三列+）
+  - `CenterColumnConfig.tsx`：中柱双列配置
+  - `SelectionDetail.tsx`：选中构件/连接件/板材详情浮层
+  - `ResultPanel.tsx`：右侧栏结果面板（对比/校验/清单/下料/价格/装配）
+  - `PanelSection.tsx`：折叠分区控件 + ParamRow + ChangeDot
+  - `PartDrawing.tsx`：单件加工图
 
 ## 核心工作纪律（重要）
 
@@ -66,4 +73,5 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - ~~光轴体系~~ ✅ 2026-08-21 案例7 全链路（golden 第17节锚点④）；~~2.0 版挂桶横杆~~ ✅ 2026-08-25 hangRail 全链路；待办：藤编篮/收纳篮成品 SKU 配件化（搁双轨语义）、十字件 3D 造型精化
 - ~~22号 UX P2~~ ✅ 2026-08-25 方案 A/B 对比（右栏定格基准A→差值对比→一键恢复）+ 深色模式（整站反色+色相回旋，canvas 二次反色保真）；22号评审全部清零
 - ~~M9 PyNite~~ ✅ 2026-08-28 TypeScript 直接刚度法 FEA 全链路：12×12 梁单元 + 立柱接点高度断开 + 刚性偏置短杆（E×100）+ 斜撑 tilt 支持 + Gaussian 消元求解；val-007 应力校核（有斜撑/围板时启用）；feaSection.ts 截面属性推导（A/J/G/屈服强度）；知识库补材料常数；golden 第18节验证
-- 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；M9 FEA 完成
+- ~~UI 组件拆分~~ ✅ 2026-08-31 App.tsx 1046→806 行，提取 5 个子组件到 src/components/（PartitionsConfig/CenterColumnConfig/SelectionDetail/ResultPanel + 既有 PanelSection/PartDrawing）
+- 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；M9 FEA 完成；UI 组件拆分完成
