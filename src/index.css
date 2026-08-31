@@ -1,7 +1,86 @@
+/* ═══════════════════════════════════════════════════════════════
+   随构 Suigou · 设计系统 — 精密制造工作台
+   灵感：铝型材截面 · CNC 加工 · 工程图纸
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── 主色：工程蓝 ── */
+  --c-primary: #2563eb;
+  --c-primary-hover: #1d4ed8;
+  --c-primary-light: #dbeafe;
+  --c-primary-bg: #eff6ff;
+
+  /* ── 铝银灰阶 ── */
+  --c-surface: #f1f5f9;        /* 画布底色（铝材哑光） */
+  --c-surface-elevated: #ffffff;
+  --c-border: #e2e8f0;
+  --c-border-strong: #cbd5e1;
+
+  /* ── 文字 ── */
+  --c-text: #0f172a;
+  --c-text-secondary: #475569;
+  --c-text-muted: #94a3b8;
+
+  /* ── 状态色 ── */
+  --c-success: #059669;
+  --c-success-bg: #ecfdf5;
+  --c-warning: #d97706;
+  --c-warning-bg: #fffbeb;
+  --c-error: #dc2626;
+  --c-error-bg: #fef2f2;
+  --c-info: #2563eb;
+  --c-info-bg: #eff6ff;
+
+  /* ── 字阶 ── */
+  --t-xs: 10px;
+  --t-sm: 11px;
+  --t-base: 12px;
+  --t-md: 13px;
+  --t-lg: 15px;
+  --t-xl: 18px;
+
+  /* ── 间距阶 ── */
+  --s-1: 4px;
+  --s-2: 6px;
+  --s-3: 8px;
+  --s-4: 12px;
+  --s-5: 16px;
+
+  /* ── 圆角 ── */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+
+  /* ── 阴影 ── */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.12);
+
+  /* ── 字体 ── */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, 'Segoe UI', sans-serif; overflow: hidden; }
+body { margin: 0; font-family: var(--font-sans); font-size: var(--t-base); color: var(--c-text); overflow: hidden; -webkit-font-smoothing: antialiased; }
 
 /* 深色模式（22号 P2）：整站反色+色相回旋（保持色相语义：蓝仍是蓝、红仍是红）；
    3D 画布/导航块二次反色抵消，渲染保持真实材质色 */
 .dark-root { filter: invert(1) hue-rotate(180deg); }
 .dark-root canvas { filter: invert(1) hue-rotate(180deg); }
+
+/* ── 通用交互 ── */
+button { font-family: inherit; transition: background-color 0.12s, border-color 0.12s, box-shadow 0.12s; }
+button:hover { box-shadow: var(--shadow-sm); }
+button:active { transform: translateY(0.5px); }
+
+input[type="range"] { accent-color: var(--c-primary); }
+
+select:hover, input[type="number"]:hover, input[type="text"]:hover, textarea:hover {
+  border-color: var(--c-border-strong);
+}
+select:focus, input[type="number"]:focus, input[type="text"]:focus, textarea:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 2px var(--c-primary-light);
+}

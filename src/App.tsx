@@ -434,31 +434,76 @@ export default function App() {
     return `存在 ${errCount} 个错误，禁止导出。首个：${firstErr?.message ?? ''}——点击右栏校验条目可定位问题构件`;
   }, [model, errCount]);
 
+  const statusColor = model?.status === 'valid'
+    ? { bg: 'var(--c-success-bg)', fg: 'var(--c-success)', icon: '✓', text: '可制造' }
+    : model?.status === 'needs-confirmation'
+    ? { bg: 'var(--c-warning-bg)', fg: 'var(--c-warning)', icon: '⚠', text: `${warnCount} 警告` }
+    : model?.status === 'invalid'
+    ? { bg: 'var(--c-error-bg)', fg: 'var(--c-error)', icon: '✖', text: `${errCount} 错误` }
+    : null;
+
+  const exportDisabled = !model || model.status === 'invalid';
+  const exportBtnStyle = (disabled: boolean) => ({
+    fontSize: 11, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)' as const,
+    background: 'var(--c-surface-elevated)', color: disabled ? 'var(--c-text-muted)' : 'var(--c-text-secondary)',
+    cursor: disabled ? 'not-allowed' as const : 'pointer' as const,
+  });
+
   return (
-    <div className={dark ? 'dark-root' : undefined} style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: '#f5f6f8' }}>
+    <div className={dark ? 'dark-root' : undefined} style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: 'var(--c-surface)' }}>
       {/* ═══════ 顶栏：品牌 + 预设 + 状态 + 导出 ═══════ */}
-      <header style={{ height: 42, display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px', background: '#fff', borderBottom: '1px solid #e2e5ea', fontSize: 12, flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-        <b style={{ fontSize: 15, color: '#1a1a2e' }}>随构</b>
-        <span style={{ color: '#9ca3af', fontSize: 11 }}>参数化铝材设计</span>
-        <div style={{ display: 'flex', gap: 4, marginLeft: 8 }}>
+      <header style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', background: 'var(--c-surface-elevated)', borderBottom: '1px solid var(--c-border)', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
+        {/* 品牌：型材截面轮廓签名 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+            <path d="M3 8 L8 8 L8 3 L16 3 L16 8 L21 8 L21 16 L16 16 L16 21 L8 21 L8 16 L3 16 Z" stroke="var(--c-primary)" strokeWidth="1.8" fill="var(--c-primary-bg)" strokeLinejoin="round"/>
+            <circle cx="12" cy="12" r="2.5" fill="var(--c-primary)"/>
+          </svg>
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+            <b style={{ fontSize: 14, fontWeight: 700, color: 'var(--c-text)', letterSpacing: '-0.01em' }}>随构</b>
+            <span style={{ fontSize: 9, color: 'var(--c-text-muted)', letterSpacing: '0.02em' }}>SUIGOU</span>
+          </div>
+        </div>
+
+        <div style={{ width: 1, height: 20, background: 'var(--c-border)', margin: '0 4px' }} />
+
+        {/* 预设 */}
+        <div style={{ display: 'flex', gap: 3 }}>
           {(['💻 电脑桌', '📦 置物架', '🗄️ 工具柜', '🛒 小推车'] as const).map((label) => (
-            <button key={label} onClick={() => { setSpec(presetSpec(label)); setSelection(null); }} style={{ padding: '3px 8px', border: '1px solid #e2e5ea', borderRadius: 12, background: '#f8f9fa', cursor: 'pointer', fontSize: 11, color: '#555', whiteSpace: 'nowrap' }}>{label}</button>
+            <button key={label} onClick={() => { setSpec(presetSpec(label)); setSelection(null); }} style={{ padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface)', cursor: 'pointer', fontSize: 11, color: 'var(--c-text-secondary)', whiteSpace: 'nowrap' }}>{label}</button>
           ))}
         </div>
+
         <div style={{ flex: 1 }} />
-        {model && (
-          <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 10, background: model.status === 'valid' ? '#f0fff4' : model.status === 'needs-confirmation' ? '#fffbeb' : '#fdf0ee', color: model.status === 'valid' ? '#2f855a' : model.status === 'needs-confirmation' ? '#b7791f' : '#c0392b', fontWeight: 600 }}>
-            {model.status === 'valid' ? '✓ 可制造' : model.status === 'needs-confirmation' ? `⚠ ${warnCount} 警告` : `✖ ${errCount} 错误`}
+
+        {/* 状态 + 摘要 */}
+        {model && statusColor && (
+          <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 'var(--r-md)', background: statusColor.bg, color: statusColor.fg, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span>{statusColor.icon}</span><span>{statusColor.text}</span>
           </span>
         )}
-        {model && <span style={{ color: '#888', fontSize: 11 }}>{model.totals.memberCount} 根 · {model.totals.weightKg != null && `${model.totals.weightKg.toFixed(1)} kg`} · ¥{model.totals.priceCny?.toFixed(0) ?? '?'}</span>}
-        <button onClick={() => setDark((d) => !d)} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 12, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', cursor: 'pointer' }}>{dark ? '☀️' : '🌙'}</button>
-        <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: '#666', cursor: 'pointer' }}>新建</button>
-        <button onClick={exportCutList} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出切割清单 CSV'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>切割</button>
-        <button onClick={exportDxf} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出 DXF 图纸（R12，全件号平铺）'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>DXF</button>
-        <button onClick={exportStep} disabled={!model || model.status === 'invalid' || stepBusy} title={exportBlockReason ?? 'B-rep 实体模型（首次导出需加载几秒 CAD 内核）'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' || stepBusy ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' || stepBusy ? 'not-allowed' : 'pointer' }}>{stepBusy ? 'STEP…' : 'STEP'}</button>
-        <button onClick={exportAssembly} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出装配说明书 TXT'} style={{ fontSize: 11, padding: '4px 8px', border: '1px solid #e2e5ea', borderRadius: 5, background: '#fff', color: !model || model.status === 'invalid' ? '#ccc' : '#555', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer' }}>装配</button>
-        <button onClick={exportBom} disabled={!model || model.status === 'invalid'} title={exportBlockReason ?? '导出全 BOM CSV（型材/板材/连接件/紧固件/附件）'} style={{ fontSize: 11, padding: '4px 8px', border: 'none', borderRadius: 5, background: !model || model.status === 'invalid' ? '#e5e7eb' : '#1e6fff', color: !model || model.status === 'invalid' ? '#9ca3af' : '#fff', cursor: !model || model.status === 'invalid' ? 'not-allowed' : 'pointer', fontWeight: 600 }}>BOM</button>
+        {model && (
+          <span style={{ color: 'var(--c-text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)', display: 'flex', gap: 8 }}>
+            <span>{model.totals.memberCount} 根</span>
+            <span style={{ color: 'var(--c-border)' }}>|</span>
+            <span>{model.totals.weightKg?.toFixed(1) ?? '?'} kg</span>
+            <span style={{ color: 'var(--c-border)' }}>|</span>
+            <span style={{ color: 'var(--c-text-secondary)', fontWeight: 500 }}>¥{model.totals.priceCny?.toFixed(0) ?? '?'}</span>
+          </span>
+        )}
+
+        <div style={{ width: 1, height: 20, background: 'var(--c-border)', margin: '0 4px' }} />
+
+        {/* 操作按钮 */}
+        <button onClick={() => setDark((d) => !d)} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', cursor: 'pointer', lineHeight: 1 }}>{dark ? '☀️' : '🌙'}</button>
+        <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', color: 'var(--c-text-secondary)', cursor: 'pointer' }}>新建</button>
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button onClick={exportCutList} disabled={exportDisabled} title={exportBlockReason ?? '导出切割清单 CSV'} style={exportBtnStyle(exportDisabled)}>切割</button>
+          <button onClick={exportDxf} disabled={exportDisabled} title={exportBlockReason ?? '导出 DXF 图纸（R12，全件号平铺）'} style={exportBtnStyle(exportDisabled)}>DXF</button>
+          <button onClick={exportStep} disabled={exportDisabled || stepBusy} title={exportBlockReason ?? 'B-rep 实体模型（首次导出需加载几秒 CAD 内核）'} style={{ ...exportBtnStyle(exportDisabled || stepBusy), opacity: stepBusy ? 0.6 : 1 }}>{stepBusy ? 'STEP…' : 'STEP'}</button>
+          <button onClick={exportAssembly} disabled={exportDisabled} title={exportBlockReason ?? '导出装配说明书 TXT'} style={exportBtnStyle(exportDisabled)}>装配</button>
+          <button onClick={exportBom} disabled={exportDisabled} title={exportBlockReason ?? '导出全 BOM CSV（型材/板材/连接件/紧固件/附件）'} style={{ fontSize: 11, padding: '4px 10px', border: 'none', borderRadius: 'var(--r-md)', background: exportDisabled ? 'var(--c-border)' : 'var(--c-primary)', color: exportDisabled ? 'var(--c-text-muted)' : '#fff', cursor: exportDisabled ? 'not-allowed' : 'pointer', fontWeight: 600 }}>BOM</button>
+        </div>
       </header>
 
       {/* ═══════ 主区域：左栏 + 3D画布 + 右栏 ═══════ */}
@@ -726,28 +771,28 @@ export default function App() {
           <Viewer items={shownItems} joints={mode === 'structure' ? shownJoints : []} machining={mode !== 'appearance' && explode === 0 ? machining : []} panels={shownPanels} accessories={shownAccessories} mountPoints={mode === 'structure' && explode === 0 ? mountPoints : []} dims={explode === 0 ? dims : []} drawing={mode === 'drawing'} bubbles={explode === 0 ? bubbles : []} focusRequest={focusRequest} focusY={spec.height / 2} onSelect={setSelection} selection={selection} warnMemberIds={warnMemberIds} profileColor={spec.profileColor} highlightedPartNo={highlightedPartNo} />
           {/* 视图模式工具条 — 三模式明确分工 */}
           <div style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
-            <div style={{ display: 'flex', gap: 2, background: 'rgba(255,255,255,.92)', padding: 3, borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,.08)' }}>
+            <div style={{ display: 'flex', gap: 2, background: 'rgba(255,255,255,.94)', padding: 3, borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-md)', backdropFilter: 'blur(8px)' }}>
               {([
-                ['appearance', '外观', '看造型', '1'],
-                ['structure', '结构', '看连接', '2'],
-                ['drawing', '图纸', '看尺寸', '3'],
-              ] as const).map(([m, name, desc, key]) => (
-                <button key={m} onClick={() => setMode(m)} title={desc} style={{
-                  border: 'none', borderRadius: 5, padding: '5px 12px', cursor: 'pointer', fontSize: 12,
-                  background: mode === m ? '#1e6fff' : 'transparent', color: mode === m ? '#fff' : '#555',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
+                ['appearance', '外观', '1'],
+                ['structure', '结构', '2'],
+                ['drawing', '图纸', '3'],
+              ] as const).map(([m, name, key]) => (
+                <button key={m} onClick={() => setMode(m)} title={`切换到${name}模式`} style={{
+                  border: 'none', borderRadius: 'var(--r-md)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--t-base)',
+                  background: mode === m ? 'var(--c-primary)' : 'transparent', color: mode === m ? '#fff' : 'var(--c-text-secondary)',
+                  display: 'flex', alignItems: 'center', gap: 4, fontWeight: mode === m ? 600 : 400,
                 }}>
-                  <span>{name}<sup style={{ fontSize: 8, marginLeft: 2, opacity: 0.6 }}>{key}</sup></span>
-                  <span style={{ fontSize: 9, opacity: mode === m ? 0.8 : 0.5 }}>{desc}</span>
+                  <span>{name}</span>
+                  <sup style={{ fontSize: 8, opacity: 0.5, fontWeight: 400 }}>{key}</sup>
                 </button>
               ))}
             </div>
             {mode !== 'drawing' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, background: 'rgba(255,255,255,.92)', padding: '4px 10px', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,.08)', fontSize: 11, color: '#555' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, background: 'rgba(255,255,255,.94)', padding: '5px 12px', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-md)', backdropFilter: 'blur(8px)', fontSize: 'var(--t-sm)', color: 'var(--c-text-secondary)' }}>
                 <span style={{ whiteSpace: 'nowrap' }}>💥 爆炸 {Math.round(explodeK * 100)}%</span>
                 <input type="range" min={0} max={100} step={5} value={Math.round(explodeK * 100)}
-                  onChange={(e) => setExplodeK(Number(e.target.value) / 100)} style={{ width: 110 }} />
-                {explodeK > 0 && <button onClick={() => setExplodeK(0)} style={{ border: 'none', background: 'transparent', color: '#1e6fff', cursor: 'pointer', fontSize: 11 }}>复位</button>}
+                  onChange={(e) => setExplodeK(Number(e.target.value) / 100)} style={{ width: 100 }} />
+                {explodeK > 0 && <button onClick={() => setExplodeK(0)} style={{ border: 'none', background: 'transparent', color: 'var(--c-primary)', cursor: 'pointer', fontSize: 'var(--t-sm)', fontWeight: 500 }}>复位</button>}
               </div>
             )}
           </div>

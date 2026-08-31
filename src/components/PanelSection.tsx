@@ -10,18 +10,18 @@ export function Section({ title, icon, defaultOpen = false, children, badge }: {
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{ marginBottom: 2, borderBottom: '1px solid #eef0f3' }}>
+    <div style={{ marginBottom: 2, borderBottom: '1px solid var(--c-border)' }}>
       <button onClick={() => setOpen((o) => !o)} style={{
-        display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '9px 0',
-        background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-        color: '#3a4050', textAlign: 'left',
+        display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '10px 0',
+        background: 'none', border: 'none', cursor: 'pointer', fontSize: 'var(--t-base)', fontWeight: 600,
+        color: 'var(--c-text)', textAlign: 'left',
       }}>
-        <span style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.15s', fontSize: 10, color: '#8a90a0', width: 12, display: 'inline-block' }}>▶</span>
+        <span style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.15s', fontSize: 9, color: 'var(--c-text-muted)', width: 12, display: 'inline-block' }}>▶</span>
         {icon && <span style={{ fontSize: 14 }}>{icon}</span>}
         <span style={{ flex: 1 }}>{title}</span>
-        {badge != null && <span style={{ fontSize: 10, background: '#e8edf4', color: '#6b7280', borderRadius: 8, padding: '1px 7px', fontWeight: 400 }}>{badge}</span>}
+        {badge != null && <span style={{ fontSize: 'var(--t-xs)', background: 'var(--c-surface)', color: 'var(--c-text-muted)', borderRadius: 8, padding: '1px 7px', fontWeight: 400 }}>{badge}</span>}
       </button>
-      {open && <div style={{ paddingBottom: 10 }}>{children}</div>}
+      {open && <div style={{ paddingBottom: 12 }}>{children}</div>}
     </div>
   );
 }
