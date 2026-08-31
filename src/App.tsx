@@ -703,7 +703,18 @@ export default function App() {
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                   <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }}><input type="checkbox" checked={spec.brace} onChange={(e) => set({ brace: e.target.checked })} style={{ margin: 0 }} /> 斜撑</label>
                   {spec.sectionId === 'shaft-8' && <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }} title="光轴 2.0 版：前柱外侧全长横轨 +1、十字件 +2，挂 S 钩/挂桶/毛巾"><input type="checkbox" checked={spec.hangRail ?? false} onChange={(e) => set({ hangRail: e.target.checked || undefined })} style={{ margin: 0 }} /> 挂杆</label>}
-                  <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }}><input type="checkbox" checked={!!spec.centerColumn || !!spec.partitions} onChange={(e) => set(e.target.checked ? { centerColumn: { offsetRatio: 0.5, left: { type: 'drawer', count: 3 }, right: { type: 'drawer', count: 3 } }, partitions: undefined } : { centerColumn: undefined, partitions: undefined })} style={{ margin: 0 }} /> 中柱</label>
+                  <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }}>
+                    <input type="checkbox" checked={!!spec.centerColumn || !!spec.partitions} onChange={(e) => {
+                      if (!e.target.checked) {
+                        // 取消：只清除当前激活的分区模式
+                        set(spec.partitions ? { partitions: undefined } : { centerColumn: undefined });
+                      } else {
+                        // 勾选：默认创建双列中柱
+                        set({ centerColumn: { offsetRatio: 0.5, left: { type: 'drawer', count: 3 }, right: { type: 'drawer', count: 3 } }, partitions: undefined });
+                      }
+                    }} style={{ margin: 0 }} /> 中柱
+                    {spec.partitions && <span style={{ fontSize: 9, color: 'var(--c-text-muted)' }}>({spec.partitions.cols.length}列)</span>}
+                  </label>
                   <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 3 }}><input type="checkbox" checked={spec.highRisk} onChange={(e) => set({ highRisk: e.target.checked })} style={{ margin: 0 }} /> 高风险</label>
                 </div>
               </Section>
@@ -714,12 +725,16 @@ export default function App() {
                 : spec.centerColumn && (
                   <>
                     <CenterColumnConfig cc={spec.centerColumn} onChange={(patch) => set({ centerColumn: { ...spec.centerColumn!, ...patch } })} />
-                    <button onClick={() => set({
-                      partitions: {
-                        ratios: [0.35, 0.3, 0.35],
-                        cols: [spec.centerColumn!.left ?? null, null, spec.centerColumn!.right ?? null],
-                      }, centerColumn: undefined,
-                    })} style={{ width: '100%', marginTop: 4, padding: '3px 0', border: '1px dashed #c9d2e0', borderRadius: 4, background: '#fff', color: '#3769b2', cursor: 'pointer', fontSize: 10 }}>＋ 第三列（升级多列分区）</button>
+                    <button onClick={() => {
+                      const r = spec.centerColumn!.offsetRatio;
+                      const mid = 0.3;
+                      set({
+                        partitions: {
+                          ratios: [r * (1 - mid), mid, (1 - r) * (1 - mid)],
+                          cols: [spec.centerColumn!.left ?? null, null, spec.centerColumn!.right ?? null],
+                        }, centerColumn: undefined,
+                      });
+                    }} style={{ width: '100%', marginTop: 4, padding: '3px 0', border: '1px dashed var(--c-border)', borderRadius: 'var(--r-md)', background: '#fff', color: 'var(--c-primary)', cursor: 'pointer', fontSize: 10 }}>＋ 第三列（升级多列分区）</button>
                   </>
                 )}
 
