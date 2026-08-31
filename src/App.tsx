@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
 import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
-// import { runGolden } from './engine/golden';
 import { getApiKey, setApiKey } from './engine/extract';
 import { type IntentResult } from './engine/intent';
 import { nestCutList } from './engine/nesting';
@@ -10,111 +9,19 @@ import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tol
 import { runIntentTurn } from './app/use-cases/intent-turn';
 import { presetSpec } from './app/use-cases/presets';
 import { buildAssemblySteps } from './engine/assembly';
-import type { FrameSpec, CenterColumnType } from './engine/types';
+import type { FrameSpec, ModelStatus } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
-import { PartDrawing } from './components/PartDrawing';
 import { Section } from './components/PanelSection';
+import { PartitionsConfig } from './components/PartitionsConfig';
+import { CenterColumnConfig } from './components/CenterColumnConfig';
+import { SelectionDetail } from './components/SelectionDetail';
+import { ResultPanel } from './components/ResultPanel';
 
 type ViewMode = 'appearance' | 'structure' | 'drawing';
 
 interface ChatMsg {
   role: 'user' | 'ai' | 'system';
   text: string;
-}
-
-/** 多列分区配置（三列+）：各列宽%—类型—计数—铰链 */
-function PartitionsConfig({ pt, onChange }: { pt: NonNullable<FrameSpec['partitions']>; onChange: (next: FrameSpec['partitions']) => void }) {
-  const setRatio = (i: number, pct: number) => {
-    const r = Math.max(0.1, Math.min(0.8, pct / 100));
-    const others = pt.ratios.reduce((a, b, j) => (j === i ? a : a + b), 0);
-    const scale = others > 0 ? (1 - r) / others : 0;
-    onChange({ ...pt, ratios: pt.ratios.map((v, j) => (j === i ? r : v * scale)) });
-  };
-  const setCol = (i: number, col: CenterColumnType | null) =>
-    onChange({ ...pt, cols: pt.cols.map((c, j) => (j === i ? col : c)) });
-  const removeCol = (i: number) => {
-    const ratios = pt.ratios.filter((_, j) => j !== i);
-    const sum = ratios.reduce((a, b) => a + b, 0);
-    onChange({ ratios: ratios.map((v) => v / sum), cols: pt.cols.filter((_, j) => j !== i) });
-  };
-  const inputStyle = { width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 } as const;
-  return (
-    <Section title={`分区（${pt.cols.length} 列）`} icon="▐▌" defaultOpen={true}>
-      <div style={{ display: 'flex', gap: 4 }}>
-        {pt.cols.map((col, i) => (
-          <div key={i} style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 10, color: '#8a90a0' }}>列{i + 1}</span>
-              {pt.cols.length > 2 && <span onClick={() => removeCol(i)} title="移除此列" style={{ cursor: 'pointer', color: '#c0392b', fontSize: 11, fontWeight: 700 }}>×</span>}
-            </div>
-            <input type="number" min={10} max={80} value={Math.round(pt.ratios[i] * 100)} title="列宽占比 %"
-              onChange={(e) => setRatio(i, Number(e.target.value) || 33)} style={inputStyle} />
-            <select value={col?.type ?? ''} onChange={(e) => setCol(i, e.target.value === '' ? null : { type: e.target.value as 'drawer' | 'shelf' | 'cabinet', count: e.target.value === 'cabinet' ? 0 : (col?.count ?? 2) })} style={inputStyle}>
-              <option value="">空</option><option value="drawer">抽屉</option><option value="shelf">隔板</option><option value="cabinet">柜门</option>
-            </select>
-            {col && col.type !== 'cabinet' && <input type="number" min={1} max={6} value={col.count} onChange={(e) => setCol(i, { ...col, count: Number(e.target.value) || 1 } as CenterColumnType)} style={inputStyle} />}
-            {col?.type === 'cabinet' && (
-              <select value={col.hinge ?? 'left'} onChange={(e) => setCol(i, { ...col, hinge: e.target.value as 'left' | 'right' })} style={inputStyle}>
-                <option value="left">左铰右开</option><option value="right">右铰左开</option>
-              </select>
-            )}
-          </div>
-        ))}
-      </div>
-      {pt.cols.length < 4 && (
-        <button onClick={() => onChange({ ratios: Array(pt.cols.length + 1).fill(1 / (pt.cols.length + 1)), cols: [...pt.cols, null] })}
-          style={{ width: '100%', marginTop: 6, padding: '3px 0', border: '1px dashed #c9d2e0', borderRadius: 4, background: '#fff', color: '#3769b2', cursor: 'pointer', fontSize: 10 }}>＋ 加一列（均分）</button>
-      )}
-    </Section>
-  );
-}
-
-/** 中柱子组件 */
-function CenterColumnConfig({ cc, onChange }: { cc: NonNullable<FrameSpec['centerColumn']>; onChange: (patch: Partial<typeof cc>) => void }) {
-  if (!cc?.left && !cc?.right) return null;
-  return (
-    <Section title="中柱分区" icon="▐▌" defaultOpen={true}>
-      <div style={{ marginBottom: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-          <span style={{ fontSize: 10, color: '#6b7280' }}>中柱位置</span>
-          <span style={{ fontSize: 11, color: '#3769b2', fontWeight: 600 }}>{Math.round(cc.offsetRatio * 100)}%</span>
-        </div>
-        <input type="range" min={20} max={80} step={1} value={Math.round(cc.offsetRatio * 100)} onChange={(e) => onChange({ offsetRatio: Number(e.target.value) / 100 })} style={{ width: '100%', height: 3 }} />
-      </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        <label style={{ flex: 1 }}>
-          <span style={{ fontSize: 10, color: '#8a90a0' }}>左列</span>
-          <select value={cc.left?.type ?? ''} onChange={(e) => onChange({ left: e.target.value === '' ? undefined : { type: e.target.value as 'drawer' | 'shelf' | 'cabinet', count: cc.left?.count ?? 2 } })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
-            <option value="">空</option>
-            <option value="drawer">抽屉</option>
-            <option value="shelf">隔板</option>
-            <option value="cabinet">柜门</option>
-          </select>
-          {cc.left && <input type="number" min={1} max={6} value={cc.left.count} onChange={(e) => onChange({ left: { ...cc.left, count: Number(e.target.value) || 1 } as CenterColumnType })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }} />}
-          {cc.left?.type === 'cabinet' && (
-            <select value={cc.left.hinge ?? 'left'} onChange={(e) => onChange({ left: { ...cc.left, hinge: e.target.value as 'left' | 'right' } as CenterColumnType })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
-              <option value="left">左铰右开</option><option value="right">右铰左开</option>
-            </select>
-          )}
-        </label>
-        <label style={{ flex: 1 }}>
-          <span style={{ fontSize: 10, color: '#8a90a0' }}>右列</span>
-          <select value={cc.right?.type ?? ''} onChange={(e) => onChange({ right: e.target.value === '' ? undefined : { type: e.target.value as 'drawer' | 'shelf' | 'cabinet', count: cc.right?.count ?? 2 } })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
-            <option value="">空</option>
-            <option value="drawer">抽屉</option>
-            <option value="shelf">隔板</option>
-            <option value="cabinet">柜门</option>
-          </select>
-          {cc.right && <input type="number" min={1} max={6} value={cc.right.count} onChange={(e) => onChange({ right: { ...cc.right, count: Number(e.target.value) || 1 } as CenterColumnType })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }} />}
-          {cc.right?.type === 'cabinet' && (
-            <select value={cc.right.hinge ?? 'left'} onChange={(e) => onChange({ right: { ...cc.right, hinge: e.target.value as 'left' | 'right' } as CenterColumnType })} style={{ width: '100%', marginTop: 2, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
-              <option value="left">左铰右开</option><option value="right">右铰左开</option>
-            </select>
-          )}
-        </label>
-      </div>
-    </Section>
-  );
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -194,7 +101,7 @@ export default function App() {
   const [dark, setDark] = useState(() => localStorage.getItem('suigou_dark') === '1');
   useEffect(() => { localStorage.setItem('suigou_dark', dark ? '1' : '0'); }, [dark]);
   // 方案 A/B 对比（22号 P2）：定格当前方案为 A，改参后与当前方案差值对比，可一键回滚
-  const [compareA, setCompareA] = useState<{ spec: FrameSpec; total: number; weightKg: number | null; members: number; status: string } | null>(null);
+  const [compareA, setCompareA] = useState<{ spec: FrameSpec; total: number; weightKg: number | null; members: number; status: ModelStatus } | null>(null);
 
   useEffect(() => {
     const unsupported = aiResult?.unsupported ?? unsupportedSaved;
@@ -392,7 +299,6 @@ export default function App() {
     }
   };
   const model = result.model;
-  const roleName: Record<string, string> = { post: '立柱', 'beam-x': '横梁(X向)', 'beam-z': '纵梁(Z向)', brace: '斜撑' };
 
   const selectedMember = selection?.type === 'member' ? items.find((i) => i.id === selection.id) ?? null : null;
   const selectedJoint = selection?.type === 'joint' && model ? model.joints.find((j) => j.id === selection.id) ?? null : null;
@@ -517,12 +423,6 @@ export default function App() {
     downloadCsv('BOM清单.csv', header, rows);
   };
 
-  const levelStyle: Record<string, { color: string; bg: string; icon: string }> = {
-    error: { color: '#c0392b', bg: '#fdf0ee', icon: '✖' },
-    warn: { color: '#b7791f', bg: '#fffbeb', icon: '⚠' },
-    info: { color: '#2b6cb0', bg: '#ebf4ff', icon: 'ℹ' },
-    pass: { color: '#2f855a', bg: '#f0fff4', icon: '✓' },
-  };
 
   const errCount = model?.checks.filter((c) => c.level === 'error').length ?? 0;
   const warnCount = model?.checks.filter((c) => c.level === 'warn').length ?? 0;
@@ -851,45 +751,19 @@ export default function App() {
               </div>
             )}
           </div>
-          {selectedMember && (
-            <div style={{ position: 'absolute', top: 56, right: 12, width: 220, background: 'rgba(255,255,255,.95)', borderRadius: 8, padding: '10px 12px', boxShadow: '0 4px 16px rgba(0,0,0,.12)', fontSize: 12, lineHeight: 1.8 }}>
-              <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>{roleName[selectedMember.role] ?? selectedMember.role} · {selectedMember.id}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>下料长度：<input key={selectedMember.id + ':' + selectedMember.length} type="number" defaultValue={selectedMember.length} min={40} max={2000} step={10} style={{ width: 60, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3 }} onKeyDown={(e) => { if (e.key === 'Enter') commitLength((e.target as HTMLInputElement).value); }} onBlur={(e) => { if (Number(e.target.value) !== selectedMember.length) commitLength(e.target.value); }} /> mm</div>
-              <div style={{ color: '#888', fontSize: 11 }}>回车确认，{lengthTarget[selectedMember.role]}</div>
-              <div>米重：{selectedMember.section.weightPerMeter != null ? `${selectedMember.section.weightPerMeter} kg/m` : '待补'}</div>
-              <div>单根约：{selectedMember.section.price.perMeter != null ? `¥${((selectedMember.section.price.perMeter * selectedMember.length) / 1000).toFixed(2)}` : '待补'}</div>
-            </div>
-          )}
-          {selectedJoint && selectedConnector && (
-            <div style={{ position: 'absolute', top: 56, right: 12, width: 220, background: 'rgba(255,255,255,.95)', borderRadius: 8, padding: '10px 12px', boxShadow: '0 4px 16px rgba(0,0,0,.12)', fontSize: 12, lineHeight: 1.8 }}>
-              <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>连接件 · {selectedJoint.id}</div>
-              <div>{selectedConnector.connector.name}</div>
-              <div>强度等级：{selectedConnector.connector.strengthClass} / 5</div>
-              <div>安装：{selectedConnector.connector.visibility === 'hidden' ? '隐藏式' : '外露式'}{selectedConnector.connector.machining.length > 0 && ` · 需加工 ${selectedConnector.connector.machining.length} 项`}</div>
-            </div>
-          )}
-          {selection?.type === 'panel' && model && (() => {
-            const panel = model.panels.find((p) => p.id === selection.id);
-            if (!panel) return null;
-            const ps = kb.panels[panel.material];
-            const kgPerM2 = ps?.kgPerM2 ?? 10;
-            const wt = (panel.size[0] / 1000) * (panel.size[1] / 1000) * kgPerM2;
-            return (
-              <div style={{ position: 'absolute', top: 56, right: 12, width: 220, background: 'rgba(255,255,255,.95)', borderRadius: 8, padding: '10px 12px', boxShadow: '0 4px 16px rgba(0,0,0,.12)', fontSize: 12, lineHeight: 1.8 }}>
-                <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>板材 · {panel.partNo}</div>
-                <div>材质：{ps?.name ?? panel.material}</div>
-                <div>尺寸：{panel.size[0]}×{panel.size[1]}×{panel.size[2]} mm</div>
-                <div>重量：{wt.toFixed(2)} kg</div>
-                <div>位置：{panel.mode}</div>
-              </div>
-            );
-          })()}
-          {partDetail && model && (() => {
-            const item = model.cutList.find((c) => c.partNo === partDetail);
-            if (!item) return null;
-            const ss = kb.sections.find((s) => s.section.id === item.sectionId)?.section.size[0] ?? 30;
-            return <PartDrawing item={item} sectionSize={ss} tolerance={tolOf(spec.scene, item.length)} onClose={() => setPartDetail(null)} />;
-          })()}
+          <SelectionDetail
+            selectedMember={selectedMember}
+            selectedJoint={selectedJoint}
+            selectedConnector={selectedConnector}
+            panel={selection?.type === 'panel' && model ? model.panels.find((p) => p.id === selection.id) ?? null : null}
+            cutListItem={partDetail && model ? model.cutList.find((c) => c.partNo === partDetail) ?? null : null}
+            kb={kb}
+            spec={spec}
+            tolOf={tolOf}
+            commitLength={commitLength}
+            lengthTarget={lengthTarget}
+            onClosePartDetail={() => setPartDetail(null)}
+          />
         </main>
 
         {/* ── 右侧栏：结果 ── */}
@@ -898,140 +772,25 @@ export default function App() {
             <button onClick={() => setRightOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>⟩</span><span>收起结果</span>
             </button>
-            <div style={{ padding: 12, overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
-              {model ? (
-                <>
-                  {/* 方案 A/B 对比：定格 A → 改参 → 差值对比/回滚 */}
-                  {compareA ? (
-                    <div style={{ background: '#f0f6ff', border: '1px solid #c9dcf5', borderRadius: 5, padding: '6px 8px', marginBottom: 8, fontSize: 11 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                        <b style={{ color: '#1e5eb2' }}>⚖ 对比 A 已定格</b>
-                        <span>
-                          <span onClick={() => { setSpec(compareA.spec); setSelection(null); }} style={{ cursor: 'pointer', color: '#1e6fff', marginRight: 8 }}>恢复A</span>
-                          <span onClick={() => setCompareA(null)} style={{ cursor: 'pointer', color: '#c0392b' }}>清除</span>
-                        </span>
-                      </div>
-                      {([
-                        ['价格', `¥${compareA.total.toFixed(0)}`, `¥${model.totals.cost.total.toFixed(0)}`, model.totals.cost.total - compareA.total, (d: number) => `¥${Math.abs(d).toFixed(0)}`],
-                        ['重量', compareA.weightKg != null ? `${compareA.weightKg.toFixed(1)}kg` : '?', model.totals.weightKg != null ? `${model.totals.weightKg.toFixed(1)}kg` : '?', (model.totals.weightKg ?? 0) - (compareA.weightKg ?? 0), (d: number) => `${Math.abs(d).toFixed(1)}kg`],
-                        ['构件', `${compareA.members}根`, `${model.totals.memberCount}根`, model.totals.memberCount - compareA.members, (d: number) => `${Math.abs(d)}根`],
-                      ] as const).map(([label, a, b, d, fmt]) => (
-                        <div key={label} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: '#666' }}>{label}</span>
-                          <span>A {a} → 当前 {b}{Math.abs(d) > 0.05 && <b style={{ color: d > 0 ? '#c0392b' : '#2f855a', marginLeft: 4 }}>{d > 0 ? '↑' : '↓'}{fmt(d)}</b>}</span>
-                        </div>
-                      ))}
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: '#666' }}>状态</span><span>A {compareA.status} → {model.status}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <button onClick={() => setCompareA({ spec, total: model.totals.cost.total, weightKg: model.totals.weightKg, members: model.totals.memberCount, status: model.status })}
-                      title="定格当前方案为对比基准 A，之后改参数实时看价格/重量/构件差值，可一键回滚"
-                      style={{ width: '100%', marginBottom: 8, padding: '4px 0', border: '1px dashed #c9d2e0', borderRadius: 5, background: '#fff', color: '#3769b2', cursor: 'pointer', fontSize: 11 }}>⚖ 定格当前方案为对比 A</button>
-                  )}
-                  {model.warnings.map((w) => (
-                    <div key={w} style={{ color: '#b7791f', background: '#fffbeb', padding: '5px 8px', borderRadius: 4, marginBottom: 6, fontSize: 11 }}>⚠ {w}</div>
-                  ))}
-                  <h3 style={{ margin: '0 0 4px', fontSize: 13 }}>结构校验</h3>
-                  {model.checks.map((c, i) => {
-                    const st = levelStyle[c.level];
-                    const hasMembers = c.memberIds != null && c.memberIds.length > 0;
-                    const focused = highlightedCheck === c.ruleId;
-                    return (
-                      <div key={i} onClick={() => hasMembers && setHighlightedCheck((p) => (p === c.ruleId ? null : c.ruleId))} style={{
-                        color: st.color, background: focused ? '#fff3cd' : st.bg, padding: '4px 7px', borderRadius: 3, marginBottom: 3, fontSize: 11,
-                        cursor: hasMembers ? 'pointer' : 'default', border: focused ? '1px solid #e0c050' : '1px solid transparent',
-                      }}>
-                        {st.icon} <b>{c.ruleId}</b> {c.message}{hasMembers && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7 }}>●高亮</span>}
-                      </div>
-                    );
-                  })}
-                  <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>切割清单</h3>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                    <thead><tr style={{ borderBottom: '1px solid #d8dce2', color: '#666' }}><th style={{ padding: '3px 0' }}>件号</th><th style={{ textAlign: 'right' }}>长度</th><th style={{ textAlign: 'right' }}>数量</th></tr></thead>
-                    <tbody>
-                      {model.cutList.map((c) => (
-                        <tr key={c.partNo} onClick={() => setHighlightedPartNo((p) => (p === c.partNo ? null : c.partNo))} title="点击高亮对应构件" style={{ borderBottom: '1px solid #f0f2f5', cursor: 'pointer', background: highlightedPartNo === c.partNo ? '#e8f4ff' : 'transparent' }}>
-                          <td style={{ padding: '3px 0', color: '#1e6fff', textDecoration: 'underline' }}>{c.partNo}</td><td style={{ textAlign: 'right' }}>{c.length}</td><td style={{ textAlign: 'right' }}>×{c.qty}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {nesting && (
-                    <>
-                      <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>下料方案</h3>
-                      <div style={{ fontSize: 11, color: '#555', marginBottom: 3 }}>原料 {nesting.stockLengthMm}mm × {nesting.totalStockBars} 根 · 利用率 {(nesting.utilization * 100).toFixed(1)}%</div>
-                      {nesting.bars.map((b, i) => {
-                        const stock = nesting.stockLengthMm;
-                        const palette = ['#5b8ff9', '#5ad8a6', '#f6bd16', '#e8684a', '#6dc8ec', '#9270ca', '#ff9d4d', '#269a99'];
-                        const colorOf = (partNo: string) => palette[(parseInt(partNo.slice(1)) || 0) % palette.length];
-                        return (
-                          <div key={i} style={{ padding: '3px 0', borderBottom: '1px solid #f0f2f5' }}>
-                            {/* 排布条：按真实比例着色分段，件号高亮联动 */}
-                            <div style={{ display: 'flex', height: 16, borderRadius: 3, overflow: 'hidden', border: '1px solid #d8dce2', background: '#f5f6f8' }}>
-                              {b.cuts.map((c, j) => (
-                                <div key={j} onClick={() => setHighlightedPartNo((p) => (p === c.partNo ? null : c.partNo))}
-                                  title={`${c.partNo} ${c.length}mm（点击高亮构件）`}
-                                  style={{ width: `${(c.length / stock) * 100}%`, background: colorOf(c.partNo), borderRight: '1px solid rgba(255,255,255,.7)',
-                                    fontSize: 8, color: '#fff', textAlign: 'center', lineHeight: '16px', overflow: 'hidden', whiteSpace: 'nowrap', cursor: 'pointer',
-                                    outline: highlightedPartNo === c.partNo ? '2px solid #1e2a3a' : 'none', outlineOffset: -2 }}>
-                                  {c.length >= stock * 0.06 ? c.partNo : ''}
-                                </div>
-                              ))}
-                            </div>
-                            <div style={{ fontSize: 10, color: '#999', marginTop: 1 }}>#{i + 1} · {b.cuts.length} 件 · 余料 {b.remnantMm}mm</div>
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-                  {model.panelList.length > 0 && (
-                    <>
-                      <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>板材清单</h3>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                        <thead><tr style={{ borderBottom: '1px solid #d8dce2', color: '#666' }}><th style={{ padding: '3px 0', textAlign: 'left' }}>件号</th><th style={{ textAlign: 'left' }}>材质</th><th style={{ textAlign: 'right' }}>长×宽×厚</th><th style={{ textAlign: 'right' }}>重量</th><th style={{ textAlign: 'right' }}>数量</th></tr></thead>
-                        <tbody>
-                          {model.panelList.map((p) => {
-                            const kgPerM2 = kb.panels[p.material]?.kgPerM2 ?? 10;
-                            const wt = ((p.size[0] / 1000) * (p.size[1] / 1000) * kgPerM2 * p.qty);
-                            return (
-                              <tr key={p.partNo} style={{ borderBottom: '1px solid #f0f2f5' }}>
-                                <td style={{ padding: '3px 0' }}>{p.partNo}</td><td>{p.materialName}</td><td style={{ textAlign: 'right', fontSize: 10 }}>{p.size[0]}×{p.size[1]}×{p.size[2]}</td><td style={{ textAlign: 'right' }}>{wt.toFixed(1)}kg</td><td style={{ textAlign: 'right' }}>×{p.qty}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                      <div style={{ fontSize: 10, color: '#999', marginTop: '3px' }}>板材总重 {model.panelList.reduce((s, p) => { const k = kb.panels[p.material]?.kgPerM2 ?? 10; return s + (p.size[0] / 1000) * (p.size[1] / 1000) * k * p.qty; }, 0).toFixed(1)}kg · {model.panelList.map((p) => p.holeNote).join(' · ')}</div>
-                    </>
-                  )}
-                  <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>价格明细</h3>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                    <tbody>
-                      {([['型材', model.totals.cost.profile], ['板材', model.totals.cost.panels], ['连接件', model.totals.cost.connectors], ['紧固件', model.totals.cost.fasteners], ['加工', model.totals.cost.machining], ['附件', model.totals.cost.accessories]] as const).filter(([, v]) => v > 0).map(([label, v]) => (
-                        <tr key={label} style={{ borderBottom: '1px solid #f0f2f5' }}><td style={{ padding: '2px 0', color: '#666' }}>{label}</td><td style={{ textAlign: 'right' }}>¥{v.toFixed(2)}</td></tr>
-                      ))}
-                      <tr><td style={{ padding: '3px 0', fontWeight: 600 }}>合计</td><td style={{ textAlign: 'right', fontWeight: 600 }}>¥{model.totals.cost.total.toFixed(2)}</td></tr>
-                    </tbody>
-                  </table>
-                  {assembly.length > 0 && (
-                    <details style={{ marginTop: 8 }}>
-                      <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>装配步骤（{assembly.length} 步）</summary>
-                      {assembly.map((s) => (
-                        <div key={s.step} style={{ padding: '4px 0', borderBottom: '1px solid #f0f2f5', fontSize: 11 }}>
-                          <b>{s.step}. {s.title}</b>
-                          {s.parts.length > 0 && <div style={{ color: '#555' }}>用件：{s.parts.join('、')}</div>}
-                          {s.note && <div style={{ color: '#999', fontSize: 10 }}>{s.note}</div>}
-                        </div>
-                      ))}
-                    </details>
-                  )}
-                </>
-              ) : (
-                <div style={{ color: '#999' }}>生成方案后这里显示校验结果与清单</div>
-              )}
-            </div>
+            {model ? (
+              <ResultPanel
+                model={model}
+                kb={kb}
+                nesting={nesting}
+                assembly={assembly}
+                compareA={compareA}
+                highlightedPartNo={highlightedPartNo}
+                highlightedCheck={highlightedCheck}
+                warnings={model.warnings}
+                onHighlightPart={setHighlightedPartNo}
+                onHighlightCheck={setHighlightedCheck}
+                onCompare={() => setCompareA({ spec, total: model.totals.cost.total, weightKg: model.totals.weightKg, members: model.totals.memberCount, status: model.status })}
+                onClearCompare={() => setCompareA(null)}
+                onRestoreCompare={() => { setSpec(compareA!.spec); setSelection(null); }}
+              />
+            ) : (
+              <div style={{ padding: 12, fontSize: 12, lineHeight: 1.6, color: '#999' }}>生成方案后这里显示校验结果与清单</div>
+            )}
           </aside>
         )}
         {!rightOpen && (
