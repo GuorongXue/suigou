@@ -452,7 +452,7 @@ export default function App() {
   return (
     <div className={dark ? 'dark-root' : undefined} style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: 'var(--c-surface)' }}>
       {/* ═══════ 顶栏：品牌 + 预设 + 状态 + 导出 ═══════ */}
-      <header style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', background: 'var(--c-surface-elevated)', borderBottom: '1px solid var(--c-border)', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
+      <header style={{ minHeight: 44, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, rowGap: 4, padding: '4px 14px', background: 'var(--c-surface-elevated)', borderBottom: '1px solid var(--c-border)', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
         {/* 品牌：型材截面轮廓签名 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
@@ -476,20 +476,24 @@ export default function App() {
 
         <div style={{ flex: 1 }} />
 
-        {/* 状态 + 摘要 */}
+        {/* 状态 + 摘要：工程图纸标题栏（分格+小标签+等宽数值） */}
         {model && statusColor && (
-          <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 'var(--r-md)', background: statusColor.bg, color: statusColor.fg, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span>{statusColor.icon}</span><span>{statusColor.text}</span>
-          </span>
-        )}
-        {model && (
-          <span style={{ color: 'var(--c-text-muted)', fontSize: 11, fontFamily: 'var(--font-mono)', display: 'flex', gap: 8 }}>
-            <span>{model.totals.memberCount} 根</span>
-            <span style={{ color: 'var(--c-border)' }}>|</span>
-            <span>{model.totals.weightKg?.toFixed(1) ?? '?'} kg</span>
-            <span style={{ color: 'var(--c-border)' }}>|</span>
-            <span style={{ color: 'var(--c-text-secondary)', fontWeight: 500 }}>¥{model.totals.priceCny?.toFixed(0) ?? '?'}</span>
-          </span>
+          <div style={{ display: 'flex', alignItems: 'stretch', height: 32, border: '1px solid var(--c-border-strong)', borderRadius: 'var(--r-sm)', overflow: 'hidden', background: 'var(--c-surface-elevated)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', background: statusColor.bg }}>
+              <span style={{ fontSize: 8, letterSpacing: '0.12em', color: statusColor.fg, opacity: 0.7, lineHeight: 1.3 }}>状态</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: statusColor.fg, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{statusColor.icon} {statusColor.text}</span>
+            </div>
+            {([
+              ['构件', `${model.totals.memberCount} 根`],
+              ['重量', `${model.totals.weightKg?.toFixed(1) ?? '?'} kg`],
+              ['估价', `¥${model.totals.priceCny?.toFixed(0) ?? '?'}`],
+            ] as const).map(([label, value]) => (
+              <div key={label} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '0 10px', borderLeft: '1px solid var(--c-border)' }}>
+                <span style={{ fontSize: 8, letterSpacing: '0.12em', color: 'var(--c-text-muted)', lineHeight: 1.3 }}>{label}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--c-text-secondary)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>{value}</span>
+              </div>
+            ))}
+          </div>
         )}
 
         <div style={{ width: 1, height: 20, background: 'var(--c-border)', margin: '0 4px' }} />
@@ -850,7 +854,7 @@ export default function App() {
                 onRestoreCompare={() => { setSpec(compareA!.spec); setSelection(null); }}
               />
             ) : (
-              <div style={{ padding: 12, fontSize: 12, lineHeight: 1.6, color: '#999' }}>生成方案后这里显示校验结果与清单</div>
+              <div style={{ padding: 12, fontSize: 12, lineHeight: 1.6, color: '#999' }}>左栏用一句话描述需求，或直接调参数——方案生成后这里显示校验、清单与价格</div>
             )}
           </aside>
         )}
