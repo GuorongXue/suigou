@@ -782,7 +782,8 @@ export default function App() {
         )}
 
         {/* ── 3D 画布（主导区域） ── */}
-        <main style={{ flex: 1, position: 'relative', background: '#f5f6f8' }}>
+        {/* minWidth:0 防 canvas 固有宽度撑住 flex 项，把右栏挤出屏幕 */}
+        <main style={{ flex: 1, minWidth: 0, position: 'relative', background: '#f5f6f8' }}>
           <Viewer items={shownItems} joints={mode === 'structure' ? shownJoints : []} machining={mode !== 'appearance' && explode === 0 ? machining : []} panels={shownPanels} accessories={shownAccessories} mountPoints={mode === 'structure' && explode === 0 ? mountPoints : []} dims={explode === 0 ? dims : []} drawing={mode === 'drawing'} bubbles={explode === 0 ? bubbles : []} focusRequest={focusRequest} focusY={spec.height / 2} onSelect={setSelection} selection={selection} warnMemberIds={warnMemberIds} profileColor={spec.profileColor} highlightedPartNo={highlightedPartNo} />
           {/* 视图模式工具条 — 三模式明确分工 */}
           <div style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
