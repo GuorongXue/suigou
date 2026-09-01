@@ -455,7 +455,7 @@ export default function App() {
       <header style={{ minHeight: 44, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, rowGap: 4, padding: '4px 14px', background: 'var(--c-surface-elevated)', borderBottom: '1px solid var(--c-border)', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
         {/* 品牌：型材截面轮廓签名 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
             <path d="M3 8 L8 8 L8 3 L16 3 L16 8 L21 8 L21 16 L16 16 L16 21 L8 21 L8 16 L3 16 Z" stroke="var(--c-primary)" strokeWidth="1.8" fill="var(--c-primary-bg)" strokeLinejoin="round"/>
             <circle cx="12" cy="12" r="2.5" fill="var(--c-primary)"/>
           </svg>
@@ -499,7 +499,7 @@ export default function App() {
         <div style={{ width: 1, height: 20, background: 'var(--c-border)', margin: '0 4px' }} />
 
         {/* 操作按钮 */}
-        <button onClick={() => setDark((d) => !d)} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', cursor: 'pointer', lineHeight: 1 }}>{dark ? '☀️' : '🌙'}</button>
+        <button onClick={() => setDark((d) => !d)} aria-label={dark ? '切回浅色模式' : '切换深色模式'} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', cursor: 'pointer', lineHeight: 1 }}>{dark ? '☀️' : '🌙'}</button>
         <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', color: 'var(--c-text-secondary)', cursor: 'pointer' }}>新建</button>
         <div style={{ display: 'flex', gap: 2 }}>
           <button onClick={exportCutList} disabled={exportDisabled} title={exportBlockReason ?? '导出切割清单 CSV'} style={exportBtnStyle(exportDisabled)}>切割</button>
@@ -515,7 +515,7 @@ export default function App() {
 
         {/* ── 左侧栏：参数 ── */}
         {leftOpen && (
-          <aside style={{ width: 280, display: 'flex', flexDirection: 'column', background: '#fff', borderRight: '1px solid #e2e5ea', flexShrink: 0 }}>
+          <aside className="anim-slide-l" style={{ width: 280, display: 'flex', flexDirection: 'column', background: '#fff', borderRight: '1px solid #e2e5ea', flexShrink: 0 }}>
             <button onClick={() => setLeftOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>⟨</span><span>收起参数</span>
             </button>
@@ -532,7 +532,7 @@ export default function App() {
                   {chat.length > 0 && (
                     <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {chat.map((m, i) => (
-                        <div key={i} style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', padding: '5px 8px', borderRadius: 8, fontSize: 11, whiteSpace: 'pre-wrap', lineHeight: 1.5, background: m.role === 'user' ? '#1e6fff' : '#f0f2f5', color: m.role === 'user' ? '#fff' : '#333' }}>{m.text}</div>
+                        <div key={i} className="anim-rise" style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', padding: '5px 8px', borderRadius: 8, fontSize: 11, whiteSpace: 'pre-wrap', lineHeight: 1.5, background: m.role === 'user' ? '#1e6fff' : '#f0f2f5', color: m.role === 'user' ? '#fff' : '#333' }}>{m.text}</div>
                       ))}
                       {aiBusy && <div style={{ alignSelf: 'flex-start', color: '#999', fontSize: 11, padding: '2px 8px' }}>AI 理解中…</div>}
                     </div>
@@ -833,7 +833,7 @@ export default function App() {
 
         {/* ── 右侧栏：结果 ── */}
         {rightOpen && (
-          <aside style={{ width: 300, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: '1px solid #e2e5ea', flexShrink: 0 }}>
+          <aside className="anim-slide-r" style={{ width: 300, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: '1px solid #e2e5ea', flexShrink: 0 }}>
             <button onClick={() => setRightOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>⟩</span><span>收起结果</span>
             </button>

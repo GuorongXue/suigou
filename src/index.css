@@ -74,6 +74,16 @@ input[type="number"] { font-family: var(--font-mono); font-variant-numeric: tabu
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
+/* ── 动效：仅 transform/opacity、≤160ms、只入场不出场（高频操作不加戏） ── */
+@keyframes rise-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-l { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-r { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.anim-rise { animation: rise-in 0.14s ease-out; }
+.anim-pop { animation: pop-in 0.15s ease-out; transform-origin: top right; }
+.anim-slide-l { animation: slide-in-l 0.16s ease-out; }
+.anim-slide-r { animation: slide-in-r 0.16s ease-out; }
+
 /* 深色模式（22号 P2）：整站反色+色相回旋（保持色相语义：蓝仍是蓝、红仍是红）；
    3D 画布/导航块二次反色抵消，渲染保持真实材质色 */
 .dark-root { filter: invert(1) hue-rotate(180deg); }

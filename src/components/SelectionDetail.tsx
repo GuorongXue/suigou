@@ -25,7 +25,7 @@ export function SelectionDetail({
 
   if (selectedMember) {
     return (
-      <div style={panelStyle}>
+      <div className="anim-pop" style={panelStyle}>
         <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>{roleName[selectedMember.role] ?? selectedMember.role} · {selectedMember.id}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>下料长度：<input key={selectedMember.id + ':' + selectedMember.length} type="number" defaultValue={selectedMember.length} min={40} max={2000} step={10} style={{ width: 60, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3 }} onKeyDown={(e) => { if (e.key === 'Enter') commitLength((e.target as HTMLInputElement).value); }} onBlur={(e) => { if (Number(e.target.value) !== selectedMember.length) commitLength(e.target.value); }} /> mm</div>
         <div style={{ color: '#888', fontSize: 11 }}>回车确认，{lengthTarget[selectedMember.role]}</div>
@@ -37,7 +37,7 @@ export function SelectionDetail({
 
   if (selectedJoint && selectedConnector) {
     return (
-      <div style={panelStyle}>
+      <div className="anim-pop" style={panelStyle}>
         <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>连接件 · {selectedJoint.id}</div>
         <div>{selectedConnector.connector.name}</div>
         <div>强度等级：{selectedConnector.connector.strengthClass} / 5</div>
@@ -51,7 +51,7 @@ export function SelectionDetail({
     const kgPerM2 = ps?.kgPerM2 ?? 10;
     const wt = (panel.size[0] / 1000) * (panel.size[1] / 1000) * kgPerM2;
     return (
-      <div style={panelStyle}>
+      <div className="anim-pop" style={panelStyle}>
         <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>板材 · {panel.partNo}</div>
         <div>材质：{ps?.name ?? panel.material}</div>
         <div>尺寸：{panel.size[0]}×{panel.size[1]}×{panel.size[2]} mm</div>

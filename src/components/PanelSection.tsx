@@ -21,7 +21,7 @@ export function Section({ title, icon, defaultOpen = false, children, badge }: {
         <span style={{ flex: 1 }}>{title}</span>
         {badge != null && <span style={{ fontSize: 'var(--t-xs)', background: 'var(--c-surface)', color: 'var(--c-text-muted)', borderRadius: 8, padding: '1px 7px', fontWeight: 400 }}>{badge}</span>}
       </button>
-      {open && <div style={{ paddingBottom: 12 }}>{children}</div>}
+      {open && <div className="anim-rise" style={{ paddingBottom: 12 }}>{children}</div>}
     </div>
   );
 }
