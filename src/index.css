@@ -64,6 +64,16 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--font-sans); font-size: var(--t-base); color: var(--c-text); overflow: hidden; -webkit-font-smoothing: antialiased; }
 
+/* ── 工程数据排印：数值等宽对齐（图纸的母语） ── */
+table { font-variant-numeric: tabular-nums; }
+input[type="number"] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ── 质量地板：键盘焦点可见 + 尊重减动效偏好 ── */
+:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
 /* 深色模式（22号 P2）：整站反色+色相回旋（保持色相语义：蓝仍是蓝、红仍是红）；
    3D 画布/导航块二次反色抵消，渲染保持真实材质色 */
 .dark-root { filter: invert(1) hue-rotate(180deg); }

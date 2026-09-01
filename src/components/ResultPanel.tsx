@@ -80,7 +80,12 @@ export function ResultPanel({
 
       {/* 结构校验 */}
       <h3 style={{ margin: '0 0 4px', fontSize: 13 }}>结构校验</h3>
-      {model.checks.map((c, i) => {
+      {model.checks.reduce<{ check: typeof model.checks[number]; count: number }[]>((acc, c) => {
+        // 同规则同文案合并计数，去重刷屏（板材类提示逐板产生）
+        const dup = acc.find((g) => g.check.ruleId === c.ruleId && g.check.message === c.message && g.check.level === c.level);
+        if (dup) dup.count += 1; else acc.push({ check: c, count: 1 });
+        return acc;
+      }, []).map(({ check: c, count }, i) => {
         const st = ls[c.level];
         const hasMembers = c.memberIds != null && c.memberIds.length > 0;
         const focused = highlightedCheck === c.ruleId;
@@ -89,7 +94,7 @@ export function ResultPanel({
             color: st.color, background: focused ? '#fff3cd' : st.bg, padding: '4px 7px', borderRadius: 3, marginBottom: 3, fontSize: 11,
             cursor: hasMembers ? 'pointer' : 'default', border: focused ? '1px solid #e0c050' : '1px solid transparent',
           }}>
-            {st.icon} <b>{c.ruleId}</b> {c.message}{hasMembers && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7 }}>●高亮</span>}
+            {st.icon} <b>{c.ruleId}</b> {c.message}{count > 1 && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7, fontFamily: 'var(--font-mono)' }}>×{count}</span>}{hasMembers && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7 }}>●高亮</span>}
           </div>
         );
       })}
@@ -101,7 +106,7 @@ export function ResultPanel({
         <tbody>
           {model.cutList.map((c) => (
             <tr key={c.partNo} onClick={() => onHighlightPart(highlightedPartNo === c.partNo ? null : c.partNo)} title="点击高亮对应构件" style={{ borderBottom: '1px solid #f0f2f5', cursor: 'pointer', background: highlightedPartNo === c.partNo ? '#e8f4ff' : 'transparent' }}>
-              <td style={{ padding: '3px 0', color: '#1e6fff', textDecoration: 'underline' }}>{c.partNo}</td><td style={{ textAlign: 'right' }}>{c.length}</td><td style={{ textAlign: 'right' }}>×{c.qty}</td>
+              <td style={{ padding: '3px 0', color: '#1e6fff', textDecoration: 'underline', fontFamily: 'var(--font-mono)' }}>{c.partNo}</td><td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{c.length}</td><td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>×{c.qty}</td>
             </tr>
           ))}
         </tbody>
@@ -128,9 +133,10 @@ export function ResultPanel({
               {model.panelList.map((p) => {
                 const kgPerM2 = kb.panels[p.material]?.kgPerM2 ?? 10;
                 const wt = ((p.size[0] / 1000) * (p.size[1] / 1000) * kgPerM2 * p.qty);
+                const dim = (v: number) => Math.round(v * 10) / 10; // 剪掉浮点残渣
                 return (
                   <tr key={p.partNo} style={{ borderBottom: '1px solid #f0f2f5' }}>
-                    <td style={{ padding: '3px 0' }}>{p.partNo}</td><td>{p.materialName}</td><td style={{ textAlign: 'right', fontSize: 10 }}>{p.size[0]}×{p.size[1]}×{p.size[2]}</td><td style={{ textAlign: 'right' }}>{wt.toFixed(1)}kg</td><td style={{ textAlign: 'right' }}>×{p.qty}</td>
+                    <td style={{ padding: '3px 0', fontFamily: 'var(--font-mono)' }}>{p.partNo}</td><td>{p.materialName}</td><td style={{ textAlign: 'right', fontSize: 10, fontFamily: 'var(--font-mono)' }}>{dim(p.size[0])}×{dim(p.size[1])}×{dim(p.size[2])}</td><td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{wt.toFixed(1)}kg</td><td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>×{p.qty}</td>
                   </tr>
                 );
               })}
@@ -145,9 +151,9 @@ export function ResultPanel({
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
         <tbody>
           {([['型材', model.totals.cost.profile], ['板材', model.totals.cost.panels], ['连接件', model.totals.cost.connectors], ['紧固件', model.totals.cost.fasteners], ['加工', model.totals.cost.machining], ['附件', model.totals.cost.accessories]] as const).filter(([, v]) => v > 0).map(([label, v]) => (
-            <tr key={label} style={{ borderBottom: '1px solid #f0f2f5' }}><td style={{ padding: '2px 0', color: '#666' }}>{label}</td><td style={{ textAlign: 'right' }}>¥{v.toFixed(2)}</td></tr>
+            <tr key={label} style={{ borderBottom: '1px solid #f0f2f5' }}><td style={{ padding: '2px 0', color: '#666' }}>{label}</td><td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>¥{v.toFixed(2)}</td></tr>
           ))}
-          <tr><td style={{ padding: '3px 0', fontWeight: 600 }}>合计</td><td style={{ textAlign: 'right', fontWeight: 600 }}>¥{model.totals.cost.total.toFixed(2)}</td></tr>
+          <tr><td style={{ padding: '3px 0', fontWeight: 600 }}>合计</td><td style={{ textAlign: 'right', fontWeight: 600, fontFamily: 'var(--font-mono)' }}>¥{model.totals.cost.total.toFixed(2)}</td></tr>
         </tbody>
       </table>
 
