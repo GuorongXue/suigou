@@ -84,6 +84,10 @@ input[type="number"] { font-family: var(--font-mono); font-variant-numeric: tabu
 .anim-slide-l { animation: slide-in-l 0.16s ease-out; }
 .anim-slide-r { animation: slide-in-r 0.16s ease-out; }
 
+/* ── 右栏图纸小节标题：小号字盘+尾线（工程图分区线语义） ── */
+.rp-h { display: flex; align-items: center; gap: 8px; margin: 14px 0 5px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--c-text-secondary); }
+.rp-h::after { content: ''; flex: 1; height: 1px; background: var(--c-border); }
+
 /* 深色模式（22号 P2）：整站反色+色相回旋（保持色相语义：蓝仍是蓝、红仍是红）；
    3D 画布/导航块二次反色抵消，渲染保持真实材质色 */
 .dark-root { filter: invert(1) hue-rotate(180deg); }

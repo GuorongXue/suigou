@@ -467,10 +467,11 @@ export default function App() {
 
         <div style={{ width: 1, height: 20, background: 'var(--c-border)', margin: '0 4px' }} />
 
-        {/* 预设 */}
+        {/* 预设样例 */}
+        <span style={{ fontSize: 9, letterSpacing: '0.1em', color: 'var(--c-text-muted)' }}>样例</span>
         <div style={{ display: 'flex', gap: 3 }}>
-          {(['💻 电脑桌', '📦 置物架', '🗄️ 工具柜', '🛒 小推车'] as const).map((label) => (
-            <button key={label} onClick={() => { setSpec(presetSpec(label)); setSelection(null); }} style={{ padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface)', cursor: 'pointer', fontSize: 11, color: 'var(--c-text-secondary)', whiteSpace: 'nowrap' }}>{label}</button>
+          {([['💻 电脑桌', '电脑桌'], ['📦 置物架', '置物架'], ['🗄️ 工具柜', '工具柜'], ['🛒 小推车', '小推车']] as const).map(([key, name]) => (
+            <button key={key} onClick={() => { setSpec(presetSpec(key)); setSelection(null); }} style={{ padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface)', cursor: 'pointer', fontSize: 11, color: 'var(--c-text-secondary)', whiteSpace: 'nowrap' }}>{name}</button>
           ))}
         </div>
 
@@ -528,37 +529,42 @@ export default function App() {
                   <div style={{ color: '#999', marginTop: 2, fontSize: 10 }}>回车保存。没有 Key 也可直接用下方手动参数。</div>
                 </div>
               ) : (
-                <div style={{ marginBottom: 10 }}>
+                <div style={{ marginBottom: 12, border: '1px solid var(--c-primary-light)', borderRadius: 'var(--r-lg)', background: 'var(--c-primary-bg)', padding: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <span style={{ width: 6, height: 6, borderRadius: 1, background: 'var(--c-primary)', display: 'inline-block' }} />
+                    <span style={{ fontSize: 9, letterSpacing: '0.14em', color: 'var(--c-primary)', fontWeight: 700 }}>AI 设计台</span>
+                    <span style={{ fontSize: 9, color: 'var(--c-text-muted)', marginLeft: 'auto' }}>一句话→可制造方案</span>
+                  </div>
                   {chat.length > 0 && (
                     <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {chat.map((m, i) => (
-                        <div key={i} className="anim-rise" style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', padding: '5px 8px', borderRadius: 8, fontSize: 11, whiteSpace: 'pre-wrap', lineHeight: 1.5, background: m.role === 'user' ? '#1e6fff' : '#f0f2f5', color: m.role === 'user' ? '#fff' : '#333' }}>{m.text}</div>
+                        <div key={i} className="anim-rise" style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', padding: '5px 8px', borderRadius: 8, fontSize: 11, whiteSpace: 'pre-wrap', lineHeight: 1.5, background: m.role === 'user' ? 'var(--c-primary)' : '#fff', color: m.role === 'user' ? '#fff' : 'var(--c-text)', border: m.role === 'user' ? 'none' : '1px solid var(--c-border)' }}>{m.text}</div>
                       ))}
                       {aiBusy && <div style={{ alignSelf: 'flex-start', color: '#999', fontSize: 11, padding: '2px 8px' }}>AI 理解中…</div>}
                     </div>
                   )}
-                  <textarea value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={chat.length ? '回答追问或补充需求…' : '例：想要一个放3D打印机的架子，宽大概一米，带轮子方便移动'} rows={2} style={{ width: '100%', padding: '6px 8px', border: '1px solid #c9d2e0', borderRadius: 6, resize: 'vertical', fontFamily: 'inherit', fontSize: 12 }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runIntent(); } }} />
-                  <button onClick={runIntent} disabled={aiBusy} style={{ width: '100%', marginTop: 4, padding: '6px 0', border: 'none', borderRadius: 5, background: aiBusy ? '#9db8e8' : '#1e6fff', color: '#fff', cursor: aiBusy ? 'wait' : 'pointer', fontSize: 12 }}>{aiBusy ? 'AI 理解中…' : chat.length ? '发送' : '✨ 生成方案'}</button>
+                  <textarea value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={chat.length ? '回答追问或补充需求…' : '例：想要一个放3D打印机的架子，宽大概一米，带轮子方便移动'} rows={2} style={{ width: '100%', padding: '7px 9px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', resize: 'vertical', fontFamily: 'inherit', fontSize: 12, background: '#fff' }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runIntent(); } }} />
+                  <button onClick={runIntent} disabled={aiBusy} style={{ width: '100%', marginTop: 5, padding: '7px 0', border: 'none', borderRadius: 'var(--r-md)', background: aiBusy ? '#9db8e8' : 'var(--c-primary)', color: '#fff', cursor: aiBusy ? 'wait' : 'pointer', fontSize: 12, fontWeight: 600 }}>{aiBusy ? 'AI 理解中…' : chat.length ? '发送' : '生成方案'}</button>
                   {aiError && <div style={{ color: '#c0392b', fontSize: 11, marginTop: 4 }}>✖ {aiError}</div>}
                   {manualChanges.size > 0 && (
-                    <div style={{ color: '#8a7a3a', background: '#fdf9e8', padding: '4px 8px', borderRadius: 4, fontSize: 10, marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-                      <span>🔒 已锁定：</span>
+                    <div style={{ color: '#8a7a3a', fontSize: 10, marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                      <span>已锁定</span>
                       {[...manualChanges.entries()].map(([key, label]) => (
-                        <span key={key} style={{ background: '#fff', border: '1px solid #e8dfb8', borderRadius: 8, padding: '1px 6px', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <span key={key} style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: '1px 6px', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                           {label}
                           <span onClick={() => setManualChanges((mc) => { const next = new Map(mc); next.delete(key); return next; })}
                             title="解锁：下次 AI 理解可覆盖此项"
                             style={{ cursor: 'pointer', color: '#b0a468', fontWeight: 700 }}>×</span>
                         </span>
                       ))}
-                      <span onClick={() => setManualChanges(new Map())} style={{ cursor: 'pointer', color: '#1e6fff', marginLeft: 'auto' }}>全部解锁</span>
+                      <span onClick={() => setManualChanges(new Map())} style={{ cursor: 'pointer', color: 'var(--c-primary)', marginLeft: 'auto' }}>全部解锁</span>
                     </div>
                   )}
                 </div>
               )}
               {(aiResult?.unsupported.length || unsupportedSaved.length) ? (
-                <div style={{ background: '#fdf9e8', color: '#8a7a3a', padding: '6px 8px', borderRadius: 6, fontSize: 11, marginBottom: 8 }}>
-                  🚧 已存入草稿但暂不支持：{(aiResult?.unsupported ?? unsupportedSaved).join('、')}
+                <div style={{ color: '#8a7a3a', borderLeft: '2px solid #d8c68a', padding: '4px 8px', fontSize: 11, marginBottom: 8, lineHeight: 1.5 }}>
+                  已存入草稿但暂不支持：{(aiResult?.unsupported ?? unsupportedSaved).join('、')}
                 </div>
               ) : null}
               {aiResult && (
@@ -569,7 +575,7 @@ export default function App() {
               )}
 
               {/* 快速尺寸 */}
-              <Section title="快速尺寸" icon="📐" defaultOpen={true}>
+              <Section title="快速尺寸" defaultOpen={true}>
                 {([['总宽 W', 'width', 200, 3000], ['总深 D', 'depth', 200, 3000], ['总高 H', 'height', 200, 3000]] as const).map(([label, key, min, max]) => (
                   <div key={key} style={{ marginBottom: 4 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 1 }}>
@@ -583,7 +589,7 @@ export default function App() {
               </Section>
 
               {/* 板材与封板 */}
-              <Section title="板材与封板" icon="📦" defaultOpen={false}>
+              <Section title="板材与封板" defaultOpen={false}>
                 <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
                   {([['顶', 'topPanel'], ['隔板', 'shelfPanel'], ['底', 'bottomPanel']] as const).map(([label, key]) => (
                     <label key={key} style={{ flex: 1 }}>
@@ -626,7 +632,7 @@ export default function App() {
               </Section>
 
               {/* 结构与外观 */}
-              <Section title="结构与外观" icon="🔧" defaultOpen={false}>
+              <Section title="结构与外观" defaultOpen={false}>
                 <div style={{ marginBottom: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 1 }}>
                     <span style={{ fontSize: 10, color: '#6b7280' }}>{spec.scene === 'workbench' ? '桌面高度' : '隔板层数'}</span>
@@ -743,7 +749,7 @@ export default function App() {
                 )}
 
               {/* 高级 */}
-              <Section title="高级" icon="⚙️" defaultOpen={false}>
+              <Section title="高级" defaultOpen={false}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 1 }}>
                   <span style={{ fontSize: 10, color: '#6b7280' }}>载荷</span>
                   <span style={{ fontSize: 11, color: '#3769b2', fontWeight: 600 }}>{spec.loadKg} kg</span>
@@ -770,9 +776,9 @@ export default function App() {
               </Section>
 
               {recommendation && (
-                <div style={{ background: '#ebf4ff', color: '#2b6cb0', padding: '6px 8px', borderRadius: 5, marginTop: 8, fontSize: 11 }}>
-                  💡 推荐 <b>{kb.sections.find((s) => s.section.id === recommendation.use)?.section.name}</b>
-                  <button onClick={() => set({ sectionId: recommendation.use })} style={{ marginLeft: 6, border: '1px solid #2b6cb0', background: '#fff', color: '#2b6cb0', borderRadius: 3, padding: '1px 6px', cursor: 'pointer', fontSize: 10 }}>应用</button>
+                <div style={{ borderLeft: '2px solid var(--c-primary)', color: 'var(--c-text-secondary)', padding: '4px 8px', marginTop: 8, fontSize: 11 }}>
+                  推荐 <b style={{ color: 'var(--c-primary)' }}>{kb.sections.find((s) => s.section.id === recommendation.use)?.section.name}</b>
+                  <button onClick={() => set({ sectionId: recommendation.use })} style={{ marginLeft: 6, border: '1px solid var(--c-primary)', background: '#fff', color: 'var(--c-primary)', borderRadius: 3, padding: '1px 6px', cursor: 'pointer', fontSize: 10 }}>应用</button>
                 </div>
               )}
             </div>
@@ -809,7 +815,7 @@ export default function App() {
             </div>
             {mode !== 'drawing' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, background: 'rgba(255,255,255,.94)', padding: '5px 12px', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-md)', backdropFilter: 'blur(8px)', fontSize: 'var(--t-sm)', color: 'var(--c-text-secondary)' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>💥 爆炸 {Math.round(explodeK * 100)}%</span>
+                <span style={{ whiteSpace: 'nowrap' }}>爆炸 {Math.round(explodeK * 100)}%</span>
                 <input type="range" min={0} max={100} step={5} value={Math.round(explodeK * 100)}
                   onChange={(e) => setExplodeK(Number(e.target.value) / 100)} style={{ width: 100 }} />
                 {explodeK > 0 && <button onClick={() => setExplodeK(0)} style={{ border: 'none', background: 'transparent', color: 'var(--c-primary)', cursor: 'pointer', fontSize: 'var(--t-sm)', fontWeight: 500 }}>复位</button>}

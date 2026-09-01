@@ -75,11 +75,11 @@ export function ResultPanel({
 
       {/* 警告 */}
       {warnings.map((w) => (
-        <div key={w} style={{ color: '#b7791f', background: '#fffbeb', padding: '5px 8px', borderRadius: 4, marginBottom: 6, fontSize: 11 }}>⚠ {w}</div>
+        <div key={w} style={{ display: 'flex', gap: 6, alignItems: 'baseline', color: '#b7791f', borderLeft: '2px solid #b7791f', padding: '4px 6px 4px 8px', marginBottom: 4, fontSize: 11, lineHeight: 1.5 }}><span style={{ fontWeight: 700 }}>⚠</span><span>{w}</span></div>
       ))}
 
       {/* 结构校验 */}
-      <h3 style={{ margin: '0 0 4px', fontSize: 13 }}>结构校验</h3>
+      <h3 className="rp-h" style={{ marginTop: 0 }}>结构校验</h3>
       {model.checks.reduce<{ check: typeof model.checks[number]; count: number }[]>((acc, c) => {
         // 同规则同文案合并计数，去重刷屏（板材类提示逐板产生）
         const dup = acc.find((g) => g.check.ruleId === c.ruleId && g.check.message === c.message && g.check.level === c.level);
@@ -91,16 +91,22 @@ export function ResultPanel({
         const focused = highlightedCheck === c.ruleId;
         return (
           <div key={i} onClick={() => hasMembers && onHighlightCheck(focused ? null : c.ruleId)} style={{
-            color: st.color, background: focused ? '#fff3cd' : st.bg, padding: '4px 7px', borderRadius: 3, marginBottom: 3, fontSize: 11,
-            cursor: hasMembers ? 'pointer' : 'default', border: focused ? '1px solid #e0c050' : '1px solid transparent',
+            display: 'flex', gap: 6, alignItems: 'baseline', padding: '4px 6px 4px 8px', marginBottom: 1, fontSize: 11, lineHeight: 1.5,
+            borderLeft: `2px solid ${st.color}`, background: focused ? st.bg : 'transparent', borderRadius: '0 3px 3px 0',
+            cursor: hasMembers ? 'pointer' : 'default', color: 'var(--c-text-secondary)',
           }}>
-            {st.icon} <b>{c.ruleId}</b> {c.message}{count > 1 && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7, fontFamily: 'var(--font-mono)' }}>×{count}</span>}{hasMembers && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.7 }}>●高亮</span>}
+            <span style={{ color: st.color, fontWeight: 700, flexShrink: 0 }}>{st.icon}</span>
+            <span style={{ minWidth: 0 }}>
+              <b style={{ color: st.color, fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: 10 }}>{c.ruleId}</b> {c.message}
+              {count > 1 && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.6, fontFamily: 'var(--font-mono)' }}>×{count}</span>}
+              {hasMembers && <span style={{ fontSize: 9, marginLeft: 4, opacity: 0.6 }}>●高亮</span>}
+            </span>
           </div>
         );
       })}
 
       {/* 切割清单 */}
-      <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>切割清单</h3>
+      <h3 className="rp-h">切割清单</h3>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
         <thead><tr style={{ borderBottom: '1px solid #d8dce2', color: '#666' }}><th style={{ padding: '3px 0' }}>件号</th><th style={{ textAlign: 'right' }}>长度</th><th style={{ textAlign: 'right' }}>数量</th></tr></thead>
         <tbody>
@@ -115,7 +121,7 @@ export function ResultPanel({
       {/* 下料方案 */}
       {nesting && (
         <>
-          <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>下料方案</h3>
+          <h3 className="rp-h">下料方案</h3>
           <div style={{ fontSize: 11, color: '#555', marginBottom: 3 }}>原料 {nesting.stockLengthMm}mm × {nesting.totalStockBars} 根 · 利用率 {(nesting.utilization * 100).toFixed(1)}%</div>
           {nesting.bars.map((b, i) => (
             <NestingBar key={i} bar={b} stock={nesting.stockLengthMm} highlightedPartNo={highlightedPartNo} onHighlight={onHighlightPart} />
@@ -126,7 +132,7 @@ export function ResultPanel({
       {/* 板材清单 */}
       {model.panelList.length > 0 && (
         <>
-          <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>板材清单</h3>
+          <h3 className="rp-h">板材清单</h3>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
             <thead><tr style={{ borderBottom: '1px solid #d8dce2', color: '#666' }}><th style={{ padding: '3px 0', textAlign: 'left' }}>件号</th><th style={{ textAlign: 'left' }}>材质</th><th style={{ textAlign: 'right' }}>长×宽×厚</th><th style={{ textAlign: 'right' }}>重量</th><th style={{ textAlign: 'right' }}>数量</th></tr></thead>
             <tbody>
@@ -147,7 +153,7 @@ export function ResultPanel({
       )}
 
       {/* 价格明细 */}
-      <h3 style={{ margin: '10px 0 4px', fontSize: 13 }}>价格明细</h3>
+      <h3 className="rp-h">价格明细</h3>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
         <tbody>
           {([['型材', model.totals.cost.profile], ['板材', model.totals.cost.panels], ['连接件', model.totals.cost.connectors], ['紧固件', model.totals.cost.fasteners], ['加工', model.totals.cost.machining], ['附件', model.totals.cost.accessories]] as const).filter(([, v]) => v > 0).map(([label, v]) => (
