@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test": "tsx --test scripts/*.test.ts",
     "golden": "tsx scripts/golden.ts",
     "m5": "tsx scripts/m5.ts"
   },

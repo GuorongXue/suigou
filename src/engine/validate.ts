@@ -18,7 +18,6 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
   const conn = kb.connectors.find((c) => c.connector.id === spec.connectorId)!.connector;
 
   const E = sec.mechanics.elasticModulus;          // MPa = N/mm²
-  const I = beamSec.mechanics.momentOfInertia.ix;  // mm⁴（层框梁截面强轴）
 
   // 统一计算口径：安全系数/冲击系数/设计载荷/挠度限值单源派生
   const dc = deriveDesignCase(spec, kb);
@@ -37,7 +36,9 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     ? { ratios: [spec.centerColumn.offsetRatio, 1 - spec.centerColumn.offsetRatio] } : null);
   const innerW = spec.width - 2 * sec.size[0];
   const maxColSpan = parts ? Math.max(...parts.ratios.map((r) => innerW * r)) : Infinity;
-  const spanNote = parts ? '（分区中柱支承，按最大列跨）' : '';
+  // 中柱仅支承 X 向通长梁；Z 向梁的跨度不能随分区数量缩短。
+  const effectiveSpan = (m: FrameModel['members'][number]) =>
+    m.role === 'beam-x' ? Math.min(m.length, maxColSpan) : m.length;
   const targetDeskTop = spec.workbenchDeskTopHeightMm ?? Math.min(spec.height, 740);
   const desktop = spec.scene === 'workbench'
     ? model.panels.filter((p) => p.mode === 'shelf-overlap' || p.mode === 'top-inset')
@@ -52,16 +53,22 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
       ? spec.height - beamH / 2
       : desktop.position[1] - desktop.boxSize[1] / 2 - beamH / 2)
     : spec.height - beamH / 2;
-  const topBeams = members.filter((m) => m.role !== 'post' && Math.abs(m.position[1] - loadBeamY) < 1);
-  const longest = topBeams.reduce((a, b) => (b.length > a.length ? b : a), topBeams[0]);
-  if (longest) {
-    const L = Math.min(longest.length, maxColSpan);
+  const topBeams = members.filter((m) => (m.role === 'beam-x' || m.role === 'beam-z') && Math.abs(m.position[1] - loadBeamY) < 1);
+  const beamChecks = topBeams.map((m) => {
+    const beam = kb.sections.find((s) => s.section.id === m.sectionId)!.section;
+    const L = effectiveSpan(m);
     const P = designLoadN / 2;
     const deflection = spec.loadType === 'concentrated'
-      ? (P * L ** 3) / (48 * E * I)
-      : (5 * (P / L) * L ** 4) / (384 * E * I);
+      ? (P * L ** 3) / (48 * beam.mechanics.elasticModulus * beam.mechanics.momentOfInertia.ix)
+      : (5 * P * L ** 3) / (384 * beam.mechanics.elasticModulus * beam.mechanics.momentOfInertia.ix);
     const limit = L / limitRatio;
-    const affected = topBeams.filter((m) => m.length === longest.length).map((m) => m.id);
+    return { m, deflection, limit, utilization: deflection / limit };
+  }).sort((a, b) => b.utilization - a.utilization);
+  const worstBeam = beamChecks[0];
+  if (worstBeam) {
+    const { deflection, limit } = worstBeam;
+    const spanNote = parts && worstBeam.m.role === 'beam-x' ? '（分区中柱支承，按最大列跨）' : '';
+    const affected = beamChecks.filter((c) => c.utilization >= worstBeam.utilization - 1e-9).map((c) => c.m.id);
     if (deflection > limit) {
       checks.push({
         level: 'error', ruleId: 'val-002', memberIds: affected,
@@ -77,8 +84,7 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
     }
   }
 
-  // ---- val-007 应力/强度校核：FEA 轴力+双向弯曲组合应力 vs 屈服 ----
-  // 仅对有抗剪体系（斜撑/围板）的框架执行 FEA 应力分析
+  // ---- val-007 应力/强度校核：仅有斜撑/围板时执行 FEA ----
   const hasShearSystem = spec.brace || (() => {
     const sp = (m: string) => m !== 'none' && m !== 'wire-mesh';
     return sp(spec.backPanel) || sp(spec.leftPanel) || sp(spec.rightPanel);
@@ -104,6 +110,8 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
       } else {
         checks.push({ level: 'pass', ruleId: 'val-007', message: `应力校核通过：最大利用率 ${(maxUtil * 100).toFixed(0)}%（安全系数 ${safetyFactor}）· FEA ${fea.nodeCount}节点/${fea.elementCount}单元` });
       }
+    } else {
+      checks.push({ level: 'warn', ruleId: 'val-007-unavailable', message: 'FEA 应力校核未完成，不能据此认定强度通过；请人工复核连接约束与承载能力' });
     }
   }
 
@@ -111,9 +119,14 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
   const posts = members.filter((m) => m.role === 'post');
   if (spec.height >= 800 && posts.length > 0) {
     const K = 1.0;
-    const Pcr = (Math.PI ** 2 * E * I) / (K * spec.height) ** 2;
+    // 梁升级不改变立柱截面；不落地的中柱/上架前柱不能分摊地面反力。
+    const lowestBase = Math.min(...posts.map((p) => p.position[1] - p.length / 2));
+    const supportPosts = posts.filter((p) => Math.abs(p.position[1] - p.length / 2 - lowestBase) < 1);
+    const postI = Math.min(sec.mechanics.momentOfInertia.ix, sec.mechanics.momentOfInertia.iy);
+    const postLength = Math.max(...supportPosts.map((p) => p.length));
+    const Pcr = (Math.PI ** 2 * E * postI) / (K * postLength) ** 2;
     const pAllow = Pcr / 3;
-    const perPost = designLoadN / posts.length;
+    const perPost = designLoadN / supportPosts.length;
     if (perPost > pAllow) {
       checks.push({
         level: 'error', ruleId: 'val-004', memberIds: posts.map((p) => p.id),
@@ -247,7 +260,7 @@ export function validateFrame(model: FrameModel, kb: KnowledgeBase): CheckResult
 
   // ---- val-001 跨度阈值（单源：selection.yaml engine 档位表，与选型引擎共享；集中载荷按 sel-005 降档） ----
   const engine = getSelectionEngine(kb);
-  const maxBeam = Math.min(Math.max(...members.filter((m) => m.role !== 'post').map((m) => m.length)), maxColSpan);
+  const maxBeam = Math.max(...members.filter((m) => m.role === 'beam-x' || m.role === 'beam-z').map(effectiveSpan));
   const effLoad = dc.designLoadKg;
   const allowSpan = allowedSpan(engine, sec.id, effLoad, spec.loadType);
   if (allowSpan === 0) {
