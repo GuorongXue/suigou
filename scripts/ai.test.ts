@@ -109,3 +109,24 @@ test('未明确提出的宽度变化不能越过手动锁定', async () => {
     assert.equal(turn.nextManual.has('width'), true);
   });
 });
+
+test('样例/恢复方案没有产品类型记忆时，切换产品也不继承旧分区', async () => {
+  const spec = presetSpec('🗄️ 工具柜');
+  await mocked(async () => response({ ...extraction, productType: 'workbench', scene: 'workbench',
+    dimensions: { width: 1000, depth: 600, height: 740, unit: 'mm' } }), async () => {
+    const turn = await runIntentTurn({ userMsg: '改做电脑桌', chat: [], spec, hasActivePlan: true, unsupportedSaved: ['旧需求'],
+      manualChanges: new Map([['width', '总宽670']]), lastProductType: null }, kb);
+    assert.equal(turn.newProduct, true);
+    assert.equal(turn.guarded.centerColumn, undefined);
+    assert.equal(turn.nextManual.size, 0);
+    assert.equal(turn.result.unsupported.includes('旧需求'), false);
+  });
+});
+
+test('续聊保留此前不支持需求，不因本轮模型漏报而消失', async () => {
+  await mocked(async () => response(extraction), async () => {
+    const turn = await runIntentTurn({ userMsg: '继续', chat: [], spec: presetSpec('🗄️ 工具柜'), hasActivePlan: true,
+      unsupportedSaved: ['曲面'], manualChanges: new Map(), lastProductType: 'cabinet' }, kb);
+    assert.ok(turn.result.unsupported.includes('曲面'));
+  });
+});

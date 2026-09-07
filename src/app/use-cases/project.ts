@@ -70,7 +70,9 @@ export function parseProject(text: string, kb: KnowledgeBase): Draft {
 }
 
 export function projectText(draft: Draft, kb: KnowledgeBase): string {
-  return JSON.stringify({ format: 'suigou-project', version: 1, savedAt: new Date().toISOString(), draft: validateDraft(draft, kb) }, null, 2);
+  const text = JSON.stringify({ format: 'suigou-project', version: 1, savedAt: new Date().toISOString(), draft: validateDraft(draft, kb) }, null, 2);
+  if (new Blob([text]).size > MAX_PROJECT_BYTES) throw new Error('方案对话内容超过512KB备份限制，请先另行保留历史对话后精简。');
+  return text;
 }
 
 export function restoreDraft(kb: KnowledgeBase): { draft: Draft | null; error: string | null } {

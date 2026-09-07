@@ -69,10 +69,14 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase, s
   const extraction = await extractIntent(userMsg, history, { signal, context: stateJson + unsupNote + manualNote });
   const result = intentToSpec(extraction, kb);
   // 新物件判定：产品类型变化 = 全新方案，解除旧锁定/降级历史，防止旧手动值污染新方案
-  const newProduct = lastProductType != null && extraction.productType !== 'other'
-    && !!extraction.productType && extraction.productType !== lastProductType;
+  const currentType = lastProductType ?? (hasActivePlan ? (spec.scene === 'workbench' ? 'workbench'
+    : spec.sectionId === 'shaft-8' ? 'cart' : spec.centerColumn || spec.partitions || spec.drawerCount ? 'cabinet'
+    : spec.shelfCount > 0 ? 'shelf' : 'frame') : null);
+  const newProduct = currentType != null && extraction.productType !== 'other'
+    && !!extraction.productType && extraction.productType !== currentType;
   const productType = extraction.productType && extraction.productType !== 'other'
     ? extraction.productType : lastProductType;
+  if (!newProduct) result.unsupported = [...new Set([...unsupportedSaved, ...result.unsupported])];
   const explicit = new Set(extraction._explicitFields ?? []);
   const guarded = { ...result.spec };
   if (hasActivePlan && !newProduct) {
@@ -92,6 +96,9 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase, s
     for (const key of ['beamSectionId', 'centerColumn', 'partitions', 'brace', 'ledStrip', 'topPanelMode', 'doorHinge',
       'workbenchDeskTopHeightMm', 'workbenchLowerZoneRatio', 'workbenchUpperShelfDepthRatio'] as const) {
       (guarded as unknown as Record<string, unknown>)[key] = spec[key];
+    }
+    if (explicit.has('panels') && (spec.partitions || spec.centerColumn)) {
+      result.unsupported.push('本轮保留现有分区结构；分区抽屉/搁板数量与列宽请在参数面板修改');
     }
     // 不允许无依据降级原有高风险标记；截面重选仍受手动锁定守护。
     guarded.highRisk = spec.highRisk || result.spec.highRisk;
