@@ -75,3 +75,15 @@ AI 驱动的铝型材参数化设计平台：用户一句话 → 抽取参数 �
 - ~~M9 PyNite~~ ✅ 2026-08-28 TypeScript 直接刚度法 FEA 全链路：12×12 梁单元 + 立柱接点高度断开 + 刚性偏置短杆（E×100）+ 斜撑 tilt 支持 + Gaussian 消元求解；val-007 应力校核（有斜撑/围板时启用）；feaSection.ts 截面属性推导（A/J/G/屈服强度）；知识库补材料常数；golden 第18节验证
 - ~~UI 组件拆分~~ ✅ 2026-08-31 App.tsx 1046→806 行，提取 5 个子组件到 src/components/（PartitionsConfig/CenterColumnConfig/SelectionDetail/ResultPanel + 既有 PanelSection/PartDrawing）
 - 架构欠账进度：拓扑拆分三步完成（shaft/aluminum/panels）；Application 层两步完成（exports/intent-turn+presets）；M9 FEA 完成；UI 组件拆分完成
+
+## 2026-09-07 可落地性加固
+
+- 验证命令新增 `npm test`（28条离线回归，AI全mock无需Key），CI在Golden之后执行；VS Code任务支持开发/构建/预览/回归。
+- 结构：X向分区支点不缩短Z向跨度；屈曲用立柱自身弱轴I与落地支承柱数；FEA失败必须warning，不能静默通过。
+- 混合截面价格/重量按每根member.sectionId计算。制造导出invalid/incomplete在用例层阻断，CSV转义/公式防护；“规则通过”不等于承重认证。
+- `src/app/use-cases/project.ts`：Zod白名单校验、版本化JSON方案备份/打开；恢复不改545mm等原尺寸。坏缓存不自动覆盖，存储失败提示备份。
+- `src/engine/extraction-schema.ts`：AI返回结构和单位校验；请求45s超时/可取消，失败轮不入对话；旧响应不能覆盖后续编辑。Key默认会话内保存，可清除，无Key仍可手工使用。
+- 续聊回传完整spec（独立状态消息），保留分区/梁截面/未支持需求；不依赖LLM重建所有高级参数。分区结构调整仍以手工配置为准。
+- 默认电脑桌样例4040；推荐截面同步适配连接件；中柱/短梁/斜撑不能用整尺寸公式反改。窄屏三面板切换+适合窗口。
+- STEP每次独占Worker，90s超时并释放；仅型材/板材外形，不包含加工孔与连接件。22.97MB CAD内核按需加载。
+- 详细审查/验收/待办在Obsidian `随构/23-可落地性审查与修复.md`；真实载重/供应商孔位/商用后端代理仍是发布前边界，未推送远端。

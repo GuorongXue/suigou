@@ -1,0 +1,63 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "随构：本地工作台",
+			"type": "shell",
+			"command": "npm",
+			"windows": { "command": "npm.cmd" },
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "随构：生产构建预览",
+			"type": "shell",
+			"command": "npm",
+			"windows": { "command": "npm.cmd" },
+			"dependsOn": "随构：生产构建",
+			"args": [
+				"run",
+				"preview",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "随构：生产构建",
+			"type": "shell",
+			"command": "npm",
+			"windows": { "command": "npm.cmd" },
+			"args": ["run", "build"],
+			"group": { "kind": "build", "isDefault": true },
+			"problemMatcher": []
+		},
+		{
+			"label": "随构：离线回归",
+			"type": "shell",
+			"command": "npm",
+			"windows": { "command": "npm.cmd" },
+			"args": ["test"],
+			"dependsOn": "随构：Golden 回归",
+			"group": "test",
+			"problemMatcher": []
+		},
+		{
+			"label": "随构：Golden 回归",
+			"type": "shell",
+			"command": "npm",
+			"windows": { "command": "npm.cmd" },
+			"args": ["run", "golden"],
+			"problemMatcher": []
+		}
+	]
+}
