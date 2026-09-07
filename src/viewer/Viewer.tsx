@@ -110,6 +110,8 @@ interface ViewerProps {
   profileColor?: 'silver' | 'black' | 'gold';
   /** 高亮件号（切割清单点击联动）→ 对应构件发光 */
   highlightedPartNo?: string | null;
+  /** 重新适应模型包围盒（切换方案或用户点击时递增）。 */
+  fitRequest?: number;
 }
 
 const SELECT_COLOR = 0x1e6fff;
@@ -248,7 +250,7 @@ const PANEL_TEX: Record<string, () => TexSet> = {
   pegboard: pegboardTextures, 'wire-mesh': wireMeshTextures,
 };
 
-export function Viewer({ items, joints, machining, panels, accessories, mountPoints, dims, drawing, bubbles, viewRequest, focusRequest, focusY, onSelect, selection, warnMemberIds, profileColor, highlightedPartNo }: ViewerProps) {
+export function Viewer({ items, joints, machining, panels, accessories, mountPoints, dims, drawing, bubbles, viewRequest, focusRequest, focusY, onSelect, selection, warnMemberIds, profileColor, highlightedPartNo, fitRequest }: ViewerProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<{
     scene: THREE.Scene;
@@ -264,6 +266,7 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
     decor: THREE.Object3D[];
     requestView: (dir: THREE.Vector3) => void;
     focusOn: (target: THREE.Vector3) => void;
+    fitModel: () => void;
   } | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -274,12 +277,12 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xe8edf4);   // 嘉立创浅蓝灰画布
 
-    const camera = new THREE.PerspectiveCamera(50, mount.clientWidth / mount.clientHeight, 5, 40000);
+    const camera = new THREE.PerspectiveCamera(50, Math.max(1, mount.clientWidth) / Math.max(1, mount.clientHeight), 5, 40000);
     camera.position.set(1000, 780, 1250);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(mount.clientWidth, mount.clientHeight);
-    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
     mount.appendChild(renderer.domElement);
@@ -388,7 +391,9 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
       requestView(hit.face.normal.clone());
     });
 
+    let visible = true;
     renderer.setAnimationLoop(() => {
+      if (!visible) return;
       if (viewTween) {
         viewTween.t = Math.min(1, viewTween.t + 0.07);
         const k = viewTween.t * viewTween.t * (3 - 2 * viewTween.t);   // smoothstep
@@ -404,6 +409,23 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
 
     const group = new THREE.Group();
     scene.add(group);
+    const fitModel = () => {
+      if (!group.children.length || !mount.clientWidth || !mount.clientHeight) return;
+      const box = new THREE.Box3().setFromObject(group);
+      if (box.isEmpty()) return;
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      const halfV = THREE.MathUtils.degToRad(camera.fov / 2);
+      const halfH = Math.atan(Math.tan(halfV) * camera.aspect);
+      const distance = sphere.radius / Math.sin(Math.min(halfV, halfH)) * 1.18;
+      const direction = camera.position.clone().sub(controls.target).normalize();
+      viewTween = null;
+      controls.target.copy(sphere.center);
+      controls.maxDistance = Math.max(4500, distance * 3);
+      camera.far = Math.max(40000, distance * 5);
+      camera.position.copy(sphere.center).addScaledVector(direction, distance);
+      camera.updateProjectionMatrix();
+      controls.update();
+    };
 
     // 点选构件/连接件
     const raycaster = new THREE.Raycaster();
@@ -435,10 +457,13 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
     });
 
     const ro = new ResizeObserver(() => {
+      visible = mount.clientWidth > 0 && mount.clientHeight > 0;
+      if (!visible) return;
       camera.aspect = mount.clientWidth / mount.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(mount.clientWidth, mount.clientHeight);
       labelRenderer.setSize(mount.clientWidth, mount.clientHeight);
+      fitModel();
     });
     ro.observe(mount);
 
@@ -449,10 +474,12 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
       decor: [gridMinor, gridMajor, xAxis, zAxis],
       requestView,
       focusOn,
+      fitModel,
     };
 
     return () => {
       ro.disconnect();
+      controls.dispose();
       renderer.setAnimationLoop(null);
       renderer.dispose();
       cubeRenderer.dispose();
@@ -814,6 +841,10 @@ export function Viewer({ items, joints, machining, panels, accessories, mountPoi
   }, [bubbles]);
 
   // 外部视图切换请求（主视/俯视/侧视按钮）
+  useEffect(() => {
+    ctxRef.current?.fitModel();
+  }, [fitRequest]);
+
   useEffect(() => {
     if (!viewRequest) return;
     ctxRef.current?.requestView(new THREE.Vector3(...viewRequest.dir));

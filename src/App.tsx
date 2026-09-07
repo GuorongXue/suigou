@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
-import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
+import { selectSectionFixedPoint } from './engine/select';
 import { getApiKey } from './engine/extract';
 import { type IntentResult } from './engine/intent';
 import { nestCutList } from './engine/nesting';
@@ -11,6 +11,7 @@ import { presetSpec } from './app/use-cases/presets';
 import { manufacturingGate } from './app/use-cases/export-gate';
 import { DRAFT_KEY, MAX_PROJECT_BYTES, parseProject, projectText, restoreDraft, type Draft, type ChatMsg } from './app/use-cases/project';
 import { readStored, writeStored } from './app/use-cases/storage';
+import { memberLengthTarget, resizeMember, sectionPatch } from './app/use-cases/manual-edit';
 import { buildAssemblySteps } from './engine/assembly';
 import type { FrameSpec, ModelStatus } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
@@ -59,6 +60,8 @@ export default function App() {
   const [hasKey, setHasKey] = useState(() => !!getApiKey());
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
+  const [compactPane, setCompactPane] = useState<'parameters' | 'viewer' | 'results'>('viewer');
+  const [fitSeq, setFitSeq] = useState(0);
   // 深色模式（22号 P2）：整站反色+色相回旋，3D 画布二次反色还原真实渲染色
   const [dark, setDark] = useState(() => readStored('suigou_dark').value === '1');
   useEffect(() => { writeStored('suigou_dark', dark ? '1' : '0'); }, [dark]);
@@ -87,6 +90,7 @@ export default function App() {
     setAiResult(next.intent ? { ...next.intent, spec: next.spec, unsupported: next.unsupported } : null);
     setHasActivePlan(next.hasActivePlan); setSaveEnabled(true); setAiText(''); setAiError(null);
     setSelection(null); setCompareA(null); setExplodeK(0); setPartDetail(null); setHighlightedPartNo(null); setHighlightedCheck(null);
+    setFitSeq(n => n + 1);
   };
   const startPreset = (label: string) => {
     if ((hasActivePlan || chat.length) && !confirm('替换当前方案并清除旧对话及锁定？需要保留时请先下载方案备份。')) return;
@@ -254,7 +258,8 @@ export default function App() {
   }, [result]);
 
   const recommendation = useMemo(() => {
-    const r = selectSectionFixedPoint({ width: spec.width, depth: spec.depth, loadKg: spec.loadKg, loadType: spec.loadType, highRisk: spec.highRisk }, kb);
+    if (kb.sections.find(s => s.section.id === spec.sectionId)?.section.shape === 'round' || spec.beamSectionId || spec.centerColumn || spec.partitions) return null;
+    const r = selectSectionFixedPoint({ width: spec.width, depth: spec.depth, loadKg: spec.loadKg, loadType: spec.loadType, highRisk: spec.highRisk, vibration: spec.vibration, precision: spec.scene === 'precision' }, kb);
     return r.use !== spec.sectionId ? r : null;
   }, [spec, kb]);
 
@@ -372,15 +377,9 @@ export default function App() {
   const commitLength = (raw: string) => {
     if (!selectedMember || !model) return;
     const newLen = Math.round(Number(raw));
-    if (!Number.isFinite(newLen) || newLen <= 0) return;
-    const sec = kb.sections.find((s) => s.section.id === model.spec.sectionId)!.section;
-    const conn = kb.connectors.find((c) => c.connector.id === model.spec.connectorId)!.connector;
-    const s = sec.size[0];
-    const overall = newLen + 2 * s - 2 * conn.lengthOffset;
-    const clamp = (v: number) => Math.min(3000, Math.max(200, v));
-    if (selectedMember.role === 'beam-x') set({ width: clamp(overall) });
-    else if (selectedMember.role === 'beam-z') set({ depth: clamp(overall) });
-    else set({ height: clamp(newLen) });
+    const member = model.members.find(m => m.id === selectedMember.id)!;
+    try { set(resizeMember(model, member, newLen, kb)); }
+    catch (e) { setProjectNotice((e as Error).message); }
   };
   const lengthTarget: Record<string, string> = { post: '总高 H 同步调整', 'beam-x': '总宽 W 同步调整', 'beam-z': '总深 D 同步调整' };
 
@@ -459,7 +458,7 @@ export default function App() {
   });
 
   return (
-    <div className={dark ? 'dark-root' : undefined} style={{ display: 'flex', flexDirection: 'column', width: '100vw', height: '100vh', background: 'var(--c-surface)' }}>
+    <div className={`workbench-root${dark ? ' dark-root' : ''}`} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100dvh', background: 'var(--c-surface)' }}>
       {/* ═══════ 顶栏：品牌 + 预设 + 状态 + 导出 ═══════ */}
       <header style={{ minHeight: 44, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, rowGap: 4, padding: '4px 14px', background: 'var(--c-surface-elevated)', borderBottom: '1px solid var(--c-border)', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
         {/* 品牌：型材截面轮廓签名 */}
@@ -534,12 +533,17 @@ export default function App() {
       </div>
 
       {/* ═══════ 主区域：左栏 + 3D画布 + 右栏 ═══════ */}
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      <nav className="compact-tabs" aria-label="工作台面板">
+        {([['parameters', '参数与 AI'], ['viewer', '3D 预览'], ['results', '校验与清单']] as const).map(([pane, label]) => (
+          <button key={pane} aria-pressed={compactPane === pane} onClick={() => { setCompactPane(pane); if (pane === 'parameters') setLeftOpen(true); if (pane === 'results') setRightOpen(true); }}>{label}</button>
+        ))}
+      </nav>
+      <div className="workbench-body" data-pane={compactPane} style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 
         {/* ── 左侧栏：参数 ── */}
         {leftOpen && (
-          <aside className="anim-slide-l" style={{ width: 280, display: 'flex', flexDirection: 'column', background: '#fff', borderRight: '1px solid #e2e5ea', flexShrink: 0 }}>
-            <button onClick={() => setLeftOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <aside className="anim-slide-l parameter-pane" style={{ width: 280, display: 'flex', flexDirection: 'column', background: '#fff', borderRight: '1px solid #e2e5ea', flexShrink: 0 }}>
+            <button className="pane-collapse" onClick={() => setLeftOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>⟨</span><span>收起参数</span>
             </button>
             <div style={{ padding: 12, overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
@@ -598,10 +602,10 @@ export default function App() {
                   <div key={key} style={{ marginBottom: 4 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 1 }}>
                       <span style={{ fontSize: 10, color: '#6b7280', flex: 1 }}>{label}</span>
-                      <input type="number" value={spec[key]} min={min} max={max} step={10} onChange={(e) => { const v = Number(e.target.value); if (v >= min && v <= max) set({ [key]: v } as Partial<FrameSpec>); }} style={{ width: 56, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 11, textAlign: 'right' }} />
+                      <input aria-label={label} type="number" value={spec[key]} min={min} max={max} step={1} onChange={(e) => { const v = Number(e.target.value); if (v >= min && v <= max) set({ [key]: v } as Partial<FrameSpec>); }} style={{ width: 64, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 11, textAlign: 'right' }} />
                       <span style={{ fontSize: 10, color: '#9ca3af' }}>mm</span>
                     </div>
-                    <input type="range" min={min} max={max} step={10} value={spec[key]} onChange={(e) => set({ [key]: Number(e.target.value) } as Partial<FrameSpec>)} style={{ width: '100%', height: 3 }} />
+                    <input aria-label={`${label}滑杆`} type="range" min={min} max={max} step={10} value={spec[key]} onChange={(e) => set({ [key]: Number(e.target.value) } as Partial<FrameSpec>)} style={{ width: '100%', height: 3 }} />
                   </div>
                 ))}
               </Section>
@@ -680,13 +684,7 @@ export default function App() {
                   <label style={{ flex: 1 }}>
                     <span style={{ fontSize: 10, color: '#8a90a0' }}>截面</span>
                     <select value={spec.sectionId} onChange={(e) => {
-                      const nextId = e.target.value;
-                      const next = kb.sections.find((s) => s.section.id === nextId)!.section;
-                      // 连接件跨截面失配时自动回退（与 intent 兼容回退同源）
-                      const cur = kb.connectors.find((c) => c.connector.id === spec.connectorId)?.connector;
-                      const stillOk = cur?.compatible.series.includes(nextId) && cur?.compatible.slotWidths.includes(next.slot.width);
-                      const fallback = stillOk ? undefined : fallbackConnectorId(kb, nextId);
-                      set({ sectionId: nextId, beamSectionId: undefined, ...(fallback ? { connectorId: fallback } : {}) });
+                      set(sectionPatch(spec, e.target.value, kb));
                     }} style={{ width: '100%', marginTop: 1, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3, fontSize: 10 }}>
                       {kb.sections.filter((s) => s.section.size[0] === s.section.size[1]).map((s) => (<option key={s.section.id} value={s.section.id}>{s.section.name}</option>))}
                     </select>
@@ -796,14 +794,14 @@ export default function App() {
               {recommendation && (
                 <div style={{ borderLeft: '2px solid var(--c-primary)', color: 'var(--c-text-secondary)', padding: '4px 8px', marginTop: 8, fontSize: 11 }}>
                   推荐 <b style={{ color: 'var(--c-primary)' }}>{kb.sections.find((s) => s.section.id === recommendation.use)?.section.name}</b>
-                  <button onClick={() => set({ sectionId: recommendation.use })} style={{ marginLeft: 6, border: '1px solid var(--c-primary)', background: '#fff', color: 'var(--c-primary)', borderRadius: 3, padding: '1px 6px', cursor: 'pointer', fontSize: 10 }}>应用</button>
+                  <button onClick={() => set(sectionPatch(spec, recommendation.use, kb))} style={{ marginLeft: 6, border: '1px solid var(--c-primary)', background: '#fff', color: 'var(--c-primary)', borderRadius: 3, padding: '1px 6px', cursor: 'pointer', fontSize: 10 }}>应用</button>
                 </div>
               )}
             </div>
           </aside>
         )}
         {!leftOpen && (
-          <button onClick={() => setLeftOpen(true)} title="展开参数" style={{ width: 36, background: '#e8edf4', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, flexShrink: 0, border: 'none', borderRight: '1px solid #dde1e8' }}>
+          <button className="pane-rail" onClick={() => setLeftOpen(true)} title="展开参数" style={{ width: 36, background: '#e8edf4', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, flexShrink: 0, border: 'none', borderRight: '1px solid #dde1e8' }}>
             <span style={{ fontSize: 14, color: '#3769b2' }}>⟩</span>
             <span style={{ writingMode: 'vertical-rl', fontSize: 9, color: '#3769b2', letterSpacing: 1 }}>参数</span>
           </button>
@@ -811,9 +809,9 @@ export default function App() {
 
         {/* ── 3D 画布（主导区域） ── */}
         {/* minWidth:0 防 canvas 固有宽度撑住 flex 项，把右栏挤出屏幕 */}
-        <main style={{ flex: 1, minWidth: 0, position: 'relative', background: '#f5f6f8' }}>
+        <main className="viewer-pane" style={{ flex: 1, minWidth: 0, position: 'relative', background: '#f5f6f8' }}>
           {result.error && <div role="alert" style={{ position: 'absolute', top: 115, left: 16, right: 16, zIndex: 2, padding: 12, borderRadius: 6, background: 'var(--c-error-bg)', color: 'var(--c-error)', fontSize: 13 }}>无法生成方案：{result.error}。请在参数面板修正，或选择样例重新开始。</div>}
-          <Viewer items={shownItems} joints={mode === 'structure' ? shownJoints : []} machining={mode !== 'appearance' && explode === 0 ? machining : []} panels={shownPanels} accessories={shownAccessories} mountPoints={mode === 'structure' && explode === 0 ? mountPoints : []} dims={explode === 0 ? dims : []} drawing={mode === 'drawing'} bubbles={explode === 0 ? bubbles : []} focusRequest={focusRequest} focusY={spec.height / 2} onSelect={setSelection} selection={selection} warnMemberIds={warnMemberIds} profileColor={spec.profileColor} highlightedPartNo={highlightedPartNo} />
+          <Viewer fitRequest={fitSeq} items={shownItems} joints={mode === 'structure' ? shownJoints : []} machining={mode !== 'appearance' && explode === 0 ? machining : []} panels={shownPanels} accessories={shownAccessories} mountPoints={mode === 'structure' && explode === 0 ? mountPoints : []} dims={explode === 0 ? dims : []} drawing={mode === 'drawing'} bubbles={explode === 0 ? bubbles : []} focusRequest={focusRequest} focusY={spec.height / 2} onSelect={setSelection} selection={selection} warnMemberIds={warnMemberIds} profileColor={spec.profileColor} highlightedPartNo={highlightedPartNo} />
           {/* 视图模式工具条 — 三模式明确分工 */}
           <div style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
             <div style={{ display: 'flex', gap: 2, background: 'rgba(255,255,255,.94)', padding: 3, borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-md)', backdropFilter: 'blur(8px)' }}>
@@ -835,12 +833,13 @@ export default function App() {
             {mode !== 'drawing' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, background: 'rgba(255,255,255,.94)', padding: '5px 12px', borderRadius: 'var(--r-lg)', boxShadow: 'var(--shadow-md)', backdropFilter: 'blur(8px)', fontSize: 'var(--t-sm)', color: 'var(--c-text-secondary)' }}>
                 <span style={{ whiteSpace: 'nowrap' }}>爆炸 {Math.round(explodeK * 100)}%</span>
-                <input type="range" min={0} max={100} step={5} value={Math.round(explodeK * 100)}
+                <input aria-label="爆炸视图" type="range" min={0} max={100} step={5} value={Math.round(explodeK * 100)}
                   onChange={(e) => setExplodeK(Number(e.target.value) / 100)} style={{ width: 100 }} />
                 {explodeK > 0 && <button onClick={() => setExplodeK(0)} style={{ border: 'none', background: 'transparent', color: 'var(--c-primary)', cursor: 'pointer', fontSize: 'var(--t-sm)', fontWeight: 500 }}>复位</button>}
               </div>
             )}
           </div>
+          <button onClick={() => setFitSeq(n => n + 1)} style={{ position: 'absolute', bottom: 45, left: 12, padding: '6px 10px', border: '1px solid var(--c-border)', borderRadius: 6, background: '#fff' }}>适合窗口</button>
           <SelectionDetail
             selectedMember={selectedMember}
             selectedJoint={selectedJoint}
@@ -851,6 +850,7 @@ export default function App() {
             spec={spec}
             tolOf={tolOf}
             commitLength={commitLength}
+            lengthEditable={!!(selectedMember && model && memberLengthTarget(model, model.members.find(m => m.id === selectedMember.id)!, kb))}
             lengthTarget={lengthTarget}
             onClosePartDetail={() => setPartDetail(null)}
           />
@@ -858,8 +858,8 @@ export default function App() {
 
         {/* ── 右侧栏：结果 ── */}
         {rightOpen && (
-          <aside className="anim-slide-r" style={{ width: 300, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: '1px solid #e2e5ea', flexShrink: 0 }}>
-            <button onClick={() => setRightOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <aside className="anim-slide-r result-pane" style={{ width: 300, display: 'flex', flexDirection: 'column', background: '#fff', borderLeft: '1px solid #e2e5ea', flexShrink: 0 }}>
+            <button className="pane-collapse" onClick={() => setRightOpen(false)} style={{ padding: '7px 12px', border: 'none', borderBottom: '1px solid #eef0f3', background: '#f7f8fa', cursor: 'pointer', fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
               <span>⟩</span><span>收起结果</span>
             </button>
             {model ? (
@@ -884,7 +884,7 @@ export default function App() {
           </aside>
         )}
         {!rightOpen && (
-          <button onClick={() => setRightOpen(true)} title="展开结果" style={{ width: 36, background: '#e8edf4', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, flexShrink: 0, border: 'none', borderLeft: '1px solid #dde1e8' }}>
+          <button className="pane-rail" onClick={() => setRightOpen(true)} title="展开结果" style={{ width: 36, background: '#e8edf4', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, flexShrink: 0, border: 'none', borderLeft: '1px solid #dde1e8' }}>
             <span style={{ fontSize: 14, color: '#3769b2' }}>⟨</span>
             <span style={{ writingMode: 'vertical-rl', fontSize: 9, color: '#3769b2', letterSpacing: 1 }}>结果</span>
           </button>

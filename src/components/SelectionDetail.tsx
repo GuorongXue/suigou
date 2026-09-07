@@ -7,7 +7,7 @@ import { PartDrawing } from './PartDrawing';
 export function SelectionDetail({
   selectedMember, selectedJoint, selectedConnector,
   panel, cutListItem, kb, spec, tolOf,
-  commitLength, lengthTarget, onClosePartDetail,
+  commitLength, lengthEditable, lengthTarget, onClosePartDetail,
 }: {
   selectedMember: RenderMember | null;
   selectedJoint: Joint | null;
@@ -18,6 +18,7 @@ export function SelectionDetail({
   spec: FrameSpec;
   tolOf: (scene: FrameSpec['scene'], length: number) => string;
   commitLength: (raw: string) => void;
+  lengthEditable: boolean;
   lengthTarget: Record<string, string>;
   onClosePartDetail: () => void;
 }) {
@@ -27,8 +28,8 @@ export function SelectionDetail({
     return (
       <div className="anim-pop" style={panelStyle}>
         <div style={{ fontWeight: 600, marginBottom: 3, color: '#1e6fff' }}>{roleName[selectedMember.role] ?? selectedMember.role} · {selectedMember.id}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>下料长度：<input key={selectedMember.id + ':' + selectedMember.length} type="number" defaultValue={selectedMember.length} min={40} max={2000} step={10} style={{ width: 60, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3 }} onKeyDown={(e) => { if (e.key === 'Enter') commitLength((e.target as HTMLInputElement).value); }} onBlur={(e) => { if (Number(e.target.value) !== selectedMember.length) commitLength(e.target.value); }} /> mm</div>
-        <div style={{ color: '#888', fontSize: 11 }}>回车确认，{lengthTarget[selectedMember.role]}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>下料长度：<input aria-label="选中构件下料长度" disabled={!lengthEditable} key={selectedMember.id + ':' + selectedMember.length} type="number" defaultValue={selectedMember.length} min={40} max={3000} step={10} style={{ width: 60, padding: '2px 4px', border: '1px solid #c9d2e0', borderRadius: 3 }} onKeyDown={(e) => { if (e.key === 'Enter') commitLength((e.target as HTMLInputElement).value); }} onBlur={(e) => { if (Number(e.target.value) !== selectedMember.length) commitLength(e.target.value); }} /> mm</div>
+        <div style={{ color: '#888', fontSize: 11 }}>{lengthEditable ? `回车确认，${lengthTarget[selectedMember.role]}` : '长度由分区或层高派生，请在参数面板调整。'}</div>
         <div>米重：{selectedMember.section.weightPerMeter != null ? `${selectedMember.section.weightPerMeter} kg/m` : '待补'}</div>
         <div>单根约：{selectedMember.section.price.perMeter != null ? `¥${((selectedMember.section.price.perMeter * selectedMember.length) / 1000).toFixed(2)}` : '待补'}</div>
       </div>

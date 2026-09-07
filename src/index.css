@@ -108,3 +108,27 @@ select:focus, input[type="number"]:focus, input[type="text"]:focus, textarea:foc
   border-color: var(--c-primary);
   box-shadow: 0 0 0 2px var(--c-primary-light);
 }
+
+/* 窄屏沿用工程台视觉，只切换工作面板，不挤压模型成不可操作的细条。 */
+.workbench-body { overflow: hidden; }
+.workbench-body > aside { min-height: 0; }
+.compact-tabs { display: none; }
+button { touch-action: manipulation; }
+@media (max-width: 1050px) {
+  .compact-tabs { display: flex; flex-shrink: 0; padding: 6px 10px; gap: 6px; border-bottom: 1px solid var(--c-border); background: #fff; }
+  .compact-tabs button { flex: 1; min-height: 36px; border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text-secondary); }
+  .compact-tabs button[aria-pressed="true"] { background: var(--c-primary-bg); border-color: var(--c-primary); color: var(--c-primary); }
+  .workbench-body > aside { width: 100% !important; border: 0 !important; }
+  .workbench-body[data-pane="viewer"] > aside,
+  .workbench-body[data-pane="parameters"] > .result-pane,
+  .workbench-body[data-pane="results"] > .parameter-pane,
+  .workbench-body:not([data-pane="viewer"]) > .viewer-pane,
+  .workbench-body .pane-collapse,
+  .workbench-body .pane-rail { display: none !important; }
+  .workbench-body input:not([type="checkbox"]):not([type="range"]),
+  .workbench-body select, .workbench-body textarea { font-size: 16px !important; min-height: 34px; }
+  .workbench-body > aside { overscroll-behavior: contain; }
+  .workbench-root { padding-bottom: env(safe-area-inset-bottom); }
+  .workbench-root header { max-height: 24dvh; overflow-y: auto; }
+  .workbench-root header button { min-height: 30px; }
+}

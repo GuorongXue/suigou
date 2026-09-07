@@ -13,7 +13,7 @@ export const presetSpec = (label: string): FrameSpec => {
       return {
         ...base, scene: 'workbench' as const, width: 1200, depth: 600, height: 740, shelfCount: 1,
         workbenchDeskTopHeightMm: 740, workbenchLowerZoneRatio: 0.62, workbenchUpperShelfDepthRatio: 0.55,
-        sectionId: 'eu-3030', connectorId: 'corner-bracket-30',
+        sectionId: 'eu-4040-s8', connectorId: 'corner-bracket-30',
       };
     case '📦 置物架':
       return { ...base, scene: 'diy-furniture' as const, width: 800, depth: 400, height: 1500, shelfCount: 3 };
