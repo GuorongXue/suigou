@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
 import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
@@ -9,6 +9,8 @@ import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tol
 import { runIntentTurn } from './app/use-cases/intent-turn';
 import { presetSpec } from './app/use-cases/presets';
 import { manufacturingGate } from './app/use-cases/export-gate';
+import { DRAFT_KEY, MAX_PROJECT_BYTES, parseProject, projectText, restoreDraft, type Draft, type ChatMsg } from './app/use-cases/project';
+import { readStored, writeStored } from './app/use-cases/storage';
 import { buildAssemblySteps } from './engine/assembly';
 import type { FrameSpec, ModelStatus } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
@@ -20,11 +22,6 @@ import { ResultPanel } from './components/ResultPanel';
 
 type ViewMode = 'appearance' | 'structure' | 'drawing';
 
-interface ChatMsg {
-  role: 'user' | 'ai' | 'system';
-  text: string;
-}
-
 const FIELD_NAMES: Record<string, string> = {
   width: '总宽', depth: '总深', height: '总高', shelfCount: '隔板层数', loadKg: '载荷',
   loadType: '载荷分布', scene: '场景', highRisk: '高风险', mobility: '移动性',
@@ -33,56 +30,17 @@ const FIELD_NAMES: Record<string, string> = {
   hangRail: '挂杆横轨', brace: '斜撑', drawerCount: '抽屉层数', ledStrip: 'LED灯条', profileColor: '型材颜色',
 };
 
-const DRAFT_KEY = 'suigou_draft_v1';
-const WORKBENCH_HEIGHT_MIN = 1100;
-const WORKBENCH_HEIGHT_MAX = 1800;
-interface Draft {
-  spec: FrameSpec;
-  chat: ChatMsg[];
-  manual: [string, string][];
-  unsupported: string[];
-  productType?: string;
-}
-const normalizeWorkbenchSpec = (s: FrameSpec): FrameSpec => {
-  const next = { ...s };
-  if (next.scene === 'workbench') {
-    next.depth = Math.max(550, next.depth);
-    next.height = next.height <= 800
-      ? Math.min(800, Math.max(680, next.height))
-      : Math.min(WORKBENCH_HEIGHT_MAX, Math.max(WORKBENCH_HEIGHT_MIN, next.height));
-    next.workbenchDeskTopHeightMm = next.workbenchDeskTopHeightMm ?? 740;
-    next.workbenchLowerZoneRatio = next.workbenchLowerZoneRatio ?? 0.62;
-    next.workbenchUpperShelfDepthRatio = next.workbenchUpperShelfDepthRatio ?? 0.55;
-    next.shelfCount = Math.max(1, next.shelfCount);
-    next.doorPanel = 'none';
-    next.bottomPanel = 'none';
-    if (next.backPanel !== 'pegboard') next.backPanel = 'none';
-    next.leftPanel = 'none';
-    next.rightPanel = 'none';
-  }
-  return next;
-};
-const loadDraft = (): Draft | null => {
-  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; }
-};
-
 export default function App() {
   const kb = useMemo(() => loadKnowledgeBase(), []);
-  const draft = useMemo(loadDraft, []);
-  const [spec, setSpec] = useState<FrameSpec>(draft?.spec ? normalizeWorkbenchSpec({
-    ...draft.spec,
-    backPanel: draft.spec.backPanel ?? 'none',
-    leftPanel: draft.spec.leftPanel ?? 'none',
-    rightPanel: draft.spec.rightPanel ?? 'none',
-    bottomPanel: draft.spec.bottomPanel ?? 'none',
-    brace: draft.spec.brace ?? false,
-  }) : {
-    width: 700, depth: 650, height: 1100, sectionId: 'eu-3030', connectorId: 'corner-bracket-30',
-    shelfCount: 1, loadKg: 30, loadType: 'distributed', scene: 'workbench', highRisk: false,
-    mobility: 'fixed', topPanel: 'none', shelfPanel: 'none', workbenchDeskTopHeightMm: 740,
-    workbenchLowerZoneRatio: 0.62, workbenchUpperShelfDepthRatio: 0.55,
-    bottomPanel: 'none', backPanel: 'none', leftPanel: 'none', rightPanel: 'none', brace: false,
-  });
+  const restored = useMemo(() => restoreDraft(kb), [kb]);
+  const draft = restored.draft;
+  const [spec, setSpec] = useState<FrameSpec>(draft?.spec ?? presetSpec('💻 电脑桌'));
+  const [hasActivePlan, setHasActivePlan] = useState(draft?.hasActivePlan ?? false);
+  const [saveEnabled, setSaveEnabled] = useState(!restored.error);
+  const [storageError, setStorageError] = useState<string | null>(restored.error);
+  const [projectNotice, setProjectNotice] = useState<string | null>(null);
+  const projectInput = useRef<HTMLInputElement>(null);
+  const planRevision = useRef(0);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [mode, setMode] = useState<ViewMode>('appearance');
   // 爆炸图系数 0~1：从形心乘性外扩（CAD 标准做法），图纸模式不可用
@@ -90,7 +48,7 @@ export default function App() {
   const [aiText, setAiText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [aiResult, setAiResult] = useState<IntentResult | null>(null);
+  const [aiResult, setAiResult] = useState<IntentResult | null>(draft?.intent ? { ...draft.intent, spec: draft.spec, unsupported: draft.unsupported } : null);
   const [chat, setChat] = useState<ChatMsg[]>(draft?.chat ?? []);
   const [manualChanges, setManualChanges] = useState<Map<string, string>>(new Map(draft?.manual ?? []));
   const [unsupportedSaved, setUnsupportedSaved] = useState<string[]>(draft?.unsupported ?? []);
@@ -99,37 +57,75 @@ export default function App() {
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   // 深色模式（22号 P2）：整站反色+色相回旋，3D 画布二次反色还原真实渲染色
-  const [dark, setDark] = useState(() => localStorage.getItem('suigou_dark') === '1');
-  useEffect(() => { localStorage.setItem('suigou_dark', dark ? '1' : '0'); }, [dark]);
+  const [dark, setDark] = useState(() => readStored('suigou_dark').value === '1');
+  useEffect(() => { writeStored('suigou_dark', dark ? '1' : '0'); }, [dark]);
   // 方案 A/B 对比（22号 P2）：定格当前方案为 A，改参后与当前方案差值对比，可一键回滚
   const [compareA, setCompareA] = useState<{ spec: FrameSpec; total: number; weightKg: number | null; members: number; status: ModelStatus } | null>(null);
 
+  const currentDraft = (): Draft => ({ spec, chat: chat.slice(-100), manual: [...manualChanges],
+    unsupported: aiResult?.unsupported ?? unsupportedSaved, productType: lastProductType ?? undefined, hasActivePlan,
+    intent: aiResult ? { assumptions: aiResult.assumptions, questions: aiResult.questions, riskFlags: aiResult.riskFlags } : undefined });
   useEffect(() => {
-    const unsupported = aiResult?.unsupported ?? unsupportedSaved;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ spec, chat, manual: [...manualChanges], unsupported, productType: lastProductType ?? undefined } satisfies Draft));
-  }, [spec, chat, manualChanges, aiResult, unsupportedSaved, lastProductType]);
+    if (!saveEnabled) return;
+    setStorageError(writeStored(DRAFT_KEY, JSON.stringify(currentDraft())));
+  }, [spec, chat, manualChanges, aiResult, unsupportedSaved, lastProductType, hasActivePlan, saveEnabled]);
+  useEffect(() => {
+    if (!storageError) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [storageError]);
 
-  const resetDraft = () => {
-    localStorage.removeItem(DRAFT_KEY);
-    location.reload();
+  const replaceProject = (next: Draft) => {
+    planRevision.current++;
+    setSpec(next.spec); setChat(next.chat); setManualChanges(new Map(next.manual));
+    setUnsupportedSaved(next.unsupported); setLastProductType(next.productType ?? null);
+    setAiResult(next.intent ? { ...next.intent, spec: next.spec, unsupported: next.unsupported } : null);
+    setHasActivePlan(next.hasActivePlan); setSaveEnabled(true); setAiText(''); setAiError(null);
+    setSelection(null); setCompareA(null); setExplodeK(0); setPartDetail(null); setHighlightedPartNo(null); setHighlightedCheck(null);
+  };
+  const startPreset = (label: string) => {
+    if ((hasActivePlan || chat.length) && !confirm('替换当前方案并清除旧对话及锁定？需要保留时请先下载方案备份。')) return;
+    replaceProject({ spec: presetSpec(label), chat: [], manual: [], unsupported: [], hasActivePlan: true });
+    setProjectNotice('已打开新方案，旧对话及锁定已清除。');
+  };
+  const exportProject = () => {
+    try {
+      download(`随构方案-${spec.width}x${spec.depth}x${spec.height}.json`, new Blob([projectText(currentDraft(), kb)], { type: 'application/json' }));
+      setProjectNotice('方案备份已下载（含参数与对话，不含 API Key）。');
+    } catch (e) { setProjectNotice((e as Error).message); }
+  };
+  const importProject = async (file: File) => {
+    const revision = planRevision.current;
+    try {
+      if (file.size > MAX_PROJECT_BYTES) throw new Error('方案文件超过 512KB 限制。');
+      const next = parseProject(await file.text(), kb);
+      if (revision !== planRevision.current) throw new Error('读取期间方案已修改，请重新选择文件。');
+      if (!confirm('导入将替换当前参数及对话。已下载备份或不需要保留当前方案？')) return;
+      replaceProject(next);
+      setProjectNotice('方案已恢复，尺寸保持原样；请查看当前知识库的校验结果。');
+    } catch (e) { setProjectNotice(`导入失败：${(e as Error).message} 当前方案未改变。`); }
   };
 
   /** AI 意图一轮（用例逻辑在 app/use-cases/intent-turn.ts）：UI 只负责状态更新 */
   const runIntent = async () => {
     if (!aiText.trim() || aiBusy) return;
     const userMsg = aiText.trim();
+    const revision = planRevision.current;
     setAiBusy(true);
     setAiError(null);
     setChat((c) => [...c, { role: 'user', text: userMsg }]);
     setAiText('');
     try {
       const turn = await runIntentTurn({
-        userMsg, chat, spec, hasActivePlan: !!aiResult,
+        userMsg, chat, spec, hasActivePlan,
         unsupportedSaved, manualChanges, lastProductType,
       }, kb);
+      if (revision !== planRevision.current) { setAiError('方案已发生修改，本次 AI 结果未应用。请重新发送。'); return; }
       setLastProductType(turn.productType);
       setManualChanges(turn.nextManual);
       setSpec(turn.guarded);
+      setHasActivePlan(true); setSaveEnabled(true);
       setAiResult(turn.result);
       if (turn.newProduct || turn.result.unsupported.length) setUnsupportedSaved(turn.result.unsupported);
       setChat((c) => [...c, { role: 'ai', text: turn.aiReply }]);
@@ -280,8 +276,10 @@ export default function App() {
   };
 
   const set = (patch: Partial<FrameSpec>) => {
+    planRevision.current++;
+    setHasActivePlan(true); setSaveEnabled(true);
     setSpec((s) => {
-      const next = normalizeWorkbenchSpec({ ...s, ...patch });
+      const next = { ...s, ...patch };
       if (next.scene === 'workbench') {
         if (next.workbenchDeskTopHeightMm == null) next.workbenchDeskTopHeightMm = 740;
         if (next.workbenchLowerZoneRatio == null) next.workbenchLowerZoneRatio = 0.62;
@@ -471,7 +469,7 @@ export default function App() {
         <span style={{ fontSize: 9, letterSpacing: '0.1em', color: 'var(--c-text-muted)' }}>样例</span>
         <div style={{ display: 'flex', gap: 3 }}>
           {([['💻 电脑桌', '电脑桌'], ['📦 置物架', '置物架'], ['🗄️ 工具柜', '工具柜'], ['🛒 小推车', '小推车']] as const).map(([key, name]) => (
-            <button key={key} onClick={() => { setSpec(presetSpec(key)); setSelection(null); }} style={{ padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface)', cursor: 'pointer', fontSize: 11, color: 'var(--c-text-secondary)', whiteSpace: 'nowrap' }}>{name}</button>
+            <button key={key} onClick={() => startPreset(key)} style={{ padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface)', cursor: 'pointer', fontSize: 11, color: 'var(--c-text-secondary)', whiteSpace: 'nowrap' }}>{name}</button>
           ))}
         </div>
 
@@ -501,7 +499,12 @@ export default function App() {
 
         {/* 操作按钮 */}
         <button onClick={() => setDark((d) => !d)} aria-label={dark ? '切回浅色模式' : '切换深色模式'} title={dark ? '切回浅色模式' : '切换深色模式'} style={{ fontSize: 13, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', cursor: 'pointer', lineHeight: 1 }}>{dark ? '☀️' : '🌙'}</button>
-        <button onClick={resetDraft} style={{ fontSize: 11, padding: '4px 10px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', background: 'var(--c-surface-elevated)', color: 'var(--c-text-secondary)', cursor: 'pointer' }}>新建</button>
+        <button onClick={() => startPreset('💻 电脑桌')} style={exportBtnStyle(false)}>新建</button>
+        <button onClick={exportProject} style={exportBtnStyle(false)} title="下载可恢复的方案文件，含对话，不含 API Key">保存方案</button>
+        <button onClick={() => projectInput.current?.click()} style={exportBtnStyle(false)}>打开方案</button>
+        <input ref={projectInput} type="file" accept=".json,application/json" aria-label="打开方案文件" hidden onChange={(e) => {
+          const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void importProject(file);
+        }} />
         <div style={{ display: 'flex', gap: 2 }}>
           <button onClick={exportCutList} disabled={exportDisabled} title={exportBlockReason ?? '导出切割清单 CSV'} style={exportBtnStyle(exportDisabled)}>切割</button>
           <button onClick={exportDxf} disabled={exportDisabled} title={exportBlockReason ?? '导出 DXF 图纸（R12，全件号平铺）'} style={exportBtnStyle(exportDisabled)}>DXF</button>
@@ -511,6 +514,10 @@ export default function App() {
         </div>
       </header>
 
+      {(storageError || projectNotice) && <div role="status" aria-live="polite" style={{ padding: '6px 14px', fontSize: 12, background: storageError ? 'var(--c-warning-bg)' : 'var(--c-primary-bg)', color: 'var(--c-text)' }}>
+        {storageError ?? projectNotice}
+        <button onClick={() => setProjectNotice(null)} aria-label="关闭方案提示" style={{ marginLeft: 8 }} hidden={!!storageError}>×</button>
+      </div>}
       <div style={{ padding: '4px 14px', fontSize: 11, color: 'var(--c-text-secondary)', borderBottom: '1px solid var(--c-border)' }}>
         设计辅助 · 非承重认证。下单前请复核截面、孔位、五金与载荷；STEP 仅含型材/板材外形（不含加工孔及连接件），DXF 为孔位投影参考。
       </div>
@@ -862,7 +869,7 @@ export default function App() {
                 onHighlightCheck={setHighlightedCheck}
                 onCompare={() => setCompareA({ spec, total: model.totals.cost.total, weightKg: model.totals.weightKg, members: model.totals.memberCount, status: model.status })}
                 onClearCompare={() => setCompareA(null)}
-                onRestoreCompare={() => { setSpec(compareA!.spec); setSelection(null); }}
+                onRestoreCompare={() => { set(compareA!.spec); setSelection(null); }}
               />
             ) : (
               <div style={{ padding: 12, fontSize: 12, lineHeight: 1.6, color: '#999' }}>左栏用一句话描述需求，或直接调参数——方案生成后这里显示校验、清单与价格</div>
