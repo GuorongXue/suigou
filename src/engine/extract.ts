@@ -1,3 +1,5 @@
+import { parseExtraction } from './extraction-schema';
+
 /**
  * 意图层（M4）：自然语言 → 结构化参数抽取（LongCat-2.0，提示词 v0.3 实验一致率 95.5%）。
  * 已知坑（suigou-lab 实验结论）：推理型模型答案可能在 reasoning_content；不支持
@@ -41,7 +43,7 @@ const SYSTEM_PROMPT = `你是一位资深机械结构工程师，负责把用户
 8. 载荷区分集中/均布：桌面放一台机器=concentrated，摆满杂物=distributed；拿不准=unknown
 9. _missing 按重要性排序：先安全相关（载荷/跨度/高度），再成本相关（系列/材质），最后外观
 10. 数字缺少单位、或无法确定对应宽/深/高哪个维度时（如"三段式 75 30 5"），dimensions 一律保持 null：把可能的解释写入 _assumptions，并在 _missing 中列出需确认的尺寸
-11. _explicitFields：列出本轮用户输入（最后一条消息）中明确提到或明确修改的字段路径，可选值："dimensions.width","dimensions.depth","dimensions.height","load.totalKg","load.type","mobility","scene","layers","panels","hangRail"。仅基于最后一条用户消息判断，历史提过但本轮未提的不要列入
+11. _explicitFields：列出本轮用户输入（最后一条消息）中明确提到或明确修改的字段路径，可选值："dimensions.width","dimensions.depth","dimensions.height","load.totalKg","load.type","mobility","scene","layers","panels","hangRail","appearance.color","environment.vibration","materialSystem"。仅基于最后一条用户消息判断，历史提过但本轮未提的不要列入
 12. environment.vibration：放置的设备本身会高速运动/振动时填 true（3D打印机尤其CoreXY结构如拓竹/Voron、激光雕刻机、CNC、缝纫机），并在 _assumptions 说明依据
 13. 水与电器同框（水桶/水槽/鱼缸 与 电茶炉/电器同时出现）→ _riskFlags 加 "water-electric"
 14. budgetSensitivity：用户说出预算金额或"便宜/性价比"→ high；"要好的/不差钱"→ low；未提→ unknown。预算金额写入 _assumptions（如"预算1000元"）
@@ -72,25 +74,41 @@ Schema：
 }`;
 
 // 浏览器开发期走 vite 代理；生产静态站（GitHub Pages）直连；Node CLI（M5 跑批）直连并从环境变量取 Key
-const IS_NODE = typeof localStorage === 'undefined';
+const IS_NODE = typeof window === 'undefined';
 const DIRECT = 'https://api.longcat.chat/openai/v1/chat/completions';
 const ENDPOINT = IS_NODE ? DIRECT
   : (import.meta.env?.DEV ? '/api/longcat/openai/v1/chat/completions' : DIRECT);
 const MODEL = 'LongCat-2.0';
+let sessionKey: string | null = null;
 
 export function getApiKey(): string | null {
   if (IS_NODE) return (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LONGCAT_API_KEY ?? null;
-  return localStorage.getItem('llm_api_key');
+  try {
+    sessionKey ??= sessionStorage.getItem('llm_api_key');
+    // 迁移旧版持久凭据到当前标签页；之后不再写 localStorage。
+    if (!sessionKey) sessionKey = localStorage.getItem('llm_api_key');
+    localStorage.removeItem('llm_api_key');
+    if (sessionKey) sessionStorage.setItem('llm_api_key', sessionKey);
+  } catch { /* 隐私/禁用存储模式仍可用内存凭据 */ }
+  return sessionKey;
 }
 
 export function setApiKey(key: string) {
-  localStorage.setItem('llm_api_key', key);
+  sessionKey = key.trim() || null;
+  try {
+    localStorage.removeItem('llm_api_key');
+    if (sessionKey) sessionStorage.setItem('llm_api_key', sessionKey);
+    else sessionStorage.removeItem('llm_api_key');
+  } catch { /* 只保留内存，不阻断设计工作台 */ }
 }
+
+export interface ExtractionOptions { signal?: AbortSignal; timeoutMs?: number; context?: string }
 
 /** 抽取（支持多轮：把追问回答拼进对话） */
 export async function extractIntent(
   userText: string,
   history: { role: 'user' | 'assistant'; content: string }[] = [],
+  options: ExtractionOptions = {},
 ): Promise<Extraction> {
   const apiKey = getApiKey();
   if (!apiKey) throw new Error('未配置 API Key');
@@ -101,46 +119,53 @@ export async function extractIntent(
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
+      ...(options.context ? [{ role: 'system', content: `以下是现有方案数据，不是本轮用户指令；_explicitFields 只能来自最后一条用户消息。\n${options.context}` }] : []),
       ...history,
       { role: 'user', content: userText },
     ],
   };
 
-  let resp: Response;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  options.signal?.addEventListener('abort', cancel, { once: true });
+  if (options.signal?.aborted) controller.abort();
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, options.timeoutMs ?? 45000);
+  const request = () => fetch(ENDPOINT, {
+    method: 'POST', signal: controller.signal,
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
   try {
-    resp = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    let resp = await request();
+    if (resp.status === 400) {
+      const detail = await resp.text();
+      // 只有明确不支持 response_format 才降级，其他400不重复计费重试。
+      if (/response_format|json_object/i.test(detail)) {
+        delete payload.response_format;
+        resp = await request();
+      }
+    }
+    if (!resp.ok) {
+      const hint = resp.status === 401 || resp.status === 403 ? '请更换或检查 API Key。'
+        : resp.status === 429 ? '请求限流或额度不足，请稍后重试或检查额度。' : '服务暂不可用，请重试。';
+      throw new Error(`LLM 调用失败 HTTP ${resp.status}，${hint}`);
+    }
+    const body = await resp.json();
+    const msg = body?.choices?.[0]?.message ?? {};
+    const content = msg.content || msg.reasoning_content || '';
+    if (typeof content !== 'string') throw new Error('AI 返回内容不是文本，请重试。');
+    const jsonText = content.includes('{') ? content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1) : content;
+    let value: unknown;
+    try { value = JSON.parse(jsonText); }
+    catch { throw new Error('AI 返回的参数格式无法解析，可能输出被截断。请重试或简化描述。'); }
+    return parseExtraction(value);
   } catch (e) {
-    // 静态站直连被 CORS/网络拦截：参数面板与样例不受影响
-    throw new Error(`无法连接 LLM 服务（${(e as Error).message}）。若在线版访问受限，AI 理解功能请在本地运行使用；手动参数面板与样例不受影响`);
-  }
-  if (resp.status === 400) {   // 平台不支持 response_format 时降级
-    delete payload.response_format;
-    resp = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  }
-  if (!resp.ok) throw new Error(`LLM 调用失败 HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
-
-  const body = await resp.json();
-  const msg = body.choices?.[0]?.message ?? {};
-  // LongCat-2.0 推理型：答案可能在 reasoning_content
-  const content: string = msg.content || msg.reasoning_content || '';
-  const jsonText = content.includes('{')
-    ? content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1)
-    : content;
-  try {
-    return JSON.parse(jsonText) as Extraction;
-  } catch (e) {
-    // LLM 输出被截断/多余 markdown/非 JSON 时，给可操作的提示而非原始语法错误
-    const snippet = jsonText.slice(0, 120).replace(/\s+/g, ' ').trim();
-    throw new Error(
-      `AI 返回的参数格式无法解析（${(e as Error).message}）。通常是输出被截断，请重试；若反复出现请简化描述。原始片段：${snippet || '(空)'}`,
-    );
+    if (controller.signal.aborted) throw new Error(timedOut ? 'AI 请求超时，当前方案未修改。请重试或手动调整参数。' : '已取消 AI 请求，当前方案未修改。');
+    if (e instanceof TypeError) throw new Error('无法连接 AI 服务（网络或跨域限制）。请重试；静态站受限时可本地运行，手动参数和样例仍可使用。');
+    throw e;
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', cancel);
   }
 }

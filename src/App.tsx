@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadKnowledgeBase } from './knowledge/loader';
 import { generateFrame } from './engine/generate';
 import { selectSectionFixedPoint, fallbackConnectorId } from './engine/select';
-import { getApiKey, setApiKey } from './engine/extract';
+import { getApiKey } from './engine/extract';
 import { type IntentResult } from './engine/intent';
 import { nestCutList } from './engine/nesting';
 import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tolOf } from './app/use-cases/exports';
@@ -19,6 +19,7 @@ import { PartitionsConfig } from './components/PartitionsConfig';
 import { CenterColumnConfig } from './components/CenterColumnConfig';
 import { SelectionDetail } from './components/SelectionDetail';
 import { ResultPanel } from './components/ResultPanel';
+import { ApiKeySettings } from './components/ApiKeySettings';
 
 type ViewMode = 'appearance' | 'structure' | 'drawing';
 
@@ -41,6 +42,8 @@ export default function App() {
   const [projectNotice, setProjectNotice] = useState<string | null>(null);
   const projectInput = useRef<HTMLInputElement>(null);
   const planRevision = useRef(0);
+  const aiRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => aiRequest.current?.abort(), []);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [mode, setMode] = useState<ViewMode>('appearance');
   // 爆炸图系数 0~1：从形心乘性外扩（CAD 标准做法），图纸模式不可用
@@ -77,6 +80,7 @@ export default function App() {
   }, [storageError]);
 
   const replaceProject = (next: Draft) => {
+    aiRequest.current?.abort(); aiRequest.current = null; setAiBusy(false);
     planRevision.current++;
     setSpec(next.spec); setChat(next.chat); setManualChanges(new Map(next.manual));
     setUnsupportedSaved(next.unsupported); setLastProductType(next.productType ?? null);
@@ -109,32 +113,39 @@ export default function App() {
 
   /** AI 意图一轮（用例逻辑在 app/use-cases/intent-turn.ts）：UI 只负责状态更新 */
   const runIntent = async () => {
-    if (!aiText.trim() || aiBusy) return;
+    if (!aiText.trim() || aiRequest.current) return;
     const userMsg = aiText.trim();
     const revision = planRevision.current;
+    const controller = new AbortController();
+    aiRequest.current = controller;
     setAiBusy(true);
     setAiError(null);
-    setChat((c) => [...c, { role: 'user', text: userMsg }]);
     setAiText('');
     try {
       const turn = await runIntentTurn({
         userMsg, chat, spec, hasActivePlan,
         unsupportedSaved, manualChanges, lastProductType,
-      }, kb);
-      if (revision !== planRevision.current) { setAiError('方案已发生修改，本次 AI 结果未应用。请重新发送。'); return; }
+      }, kb, controller.signal);
+      if (aiRequest.current !== controller || controller.signal.aborted) return;
+      if (revision !== planRevision.current) {
+        setAiError('方案已发生修改，本次 AI 结果未应用。请重新发送。');
+        setAiText(text => text || userMsg); return;
+      }
+      planRevision.current++;
       setLastProductType(turn.productType);
       setManualChanges(turn.nextManual);
       setSpec(turn.guarded);
       setHasActivePlan(true); setSaveEnabled(true);
       setAiResult(turn.result);
       if (turn.newProduct || turn.result.unsupported.length) setUnsupportedSaved(turn.result.unsupported);
-      setChat((c) => [...c, { role: 'ai', text: turn.aiReply }]);
+      setChat((c) => [...c, { role: 'user', text: userMsg }, { role: 'ai', text: turn.aiReply }].slice(-100) as ChatMsg[]);
       setSelection(null);
     } catch (e) {
+      if (aiRequest.current !== controller) return;
       setAiError((e as Error).message);
-      setChat((c) => [...c, { role: 'ai', text: `✖ 出错了：${(e as Error).message}` }]);
+      setAiText(text => text || userMsg);
     } finally {
-      setAiBusy(false);
+      if (aiRequest.current === controller) { aiRequest.current = null; setAiBusy(false); }
     }
   };
 
@@ -533,13 +544,8 @@ export default function App() {
             </button>
             <div style={{ padding: 12, overflowY: 'auto', fontSize: 12, lineHeight: 1.6 }}>
               {/* AI 意图输入 */}
-              {!hasKey ? (
-                <div style={{ background: '#fffbeb', padding: '8px 10px', borderRadius: 6, marginBottom: 10, fontSize: 11 }}>
-                  首次使用请配置 LongCat API Key（仅存本地浏览器）：
-                  <input type="password" placeholder="ak_..." style={{ width: '100%', marginTop: 4, padding: '4px 6px', border: '1px solid #d8c68a', borderRadius: 4 }} onKeyDown={(e) => { if (e.key === 'Enter') { const v = (e.target as HTMLInputElement).value.trim(); if (v) { setApiKey(v); setHasKey(true); } } }} />
-                  <div style={{ color: '#999', marginTop: 2, fontSize: 10 }}>回车保存。没有 Key 也可直接用下方手动参数。</div>
-                </div>
-              ) : (
+              <ApiKeySettings hasKey={hasKey} onChange={(enabled) => { if (!enabled) aiRequest.current?.abort(); setHasKey(enabled); }} />
+              {hasKey && (
                 <div style={{ marginBottom: 12, border: '1px solid var(--c-primary-light)', borderRadius: 'var(--r-lg)', background: 'var(--c-primary-bg)', padding: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     <span style={{ width: 6, height: 6, borderRadius: 1, background: 'var(--c-primary)', display: 'inline-block' }} />
@@ -554,9 +560,10 @@ export default function App() {
                       {aiBusy && <div style={{ alignSelf: 'flex-start', color: '#999', fontSize: 11, padding: '2px 8px' }}>AI 理解中…</div>}
                     </div>
                   )}
-                  <textarea value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={chat.length ? '回答追问或补充需求…' : '例：想要一个放3D打印机的架子，宽大概一米，带轮子方便移动'} rows={2} style={{ width: '100%', padding: '7px 9px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', resize: 'vertical', fontFamily: 'inherit', fontSize: 12, background: '#fff' }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runIntent(); } }} />
-                  <button onClick={runIntent} disabled={aiBusy} style={{ width: '100%', marginTop: 5, padding: '7px 0', border: 'none', borderRadius: 'var(--r-md)', background: aiBusy ? '#9db8e8' : 'var(--c-primary)', color: '#fff', cursor: aiBusy ? 'wait' : 'pointer', fontSize: 12, fontWeight: 600 }}>{aiBusy ? 'AI 理解中…' : chat.length ? '发送' : '生成方案'}</button>
-                  {aiError && <div style={{ color: '#c0392b', fontSize: 11, marginTop: 4 }}>✖ {aiError}</div>}
+                  <textarea aria-label="设计需求" maxLength={8000} value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={chat.length ? '回答追问或补充需求…' : '例：想要一个放3D打印机的架子，宽大概一米，带轮子方便移动…'} rows={2} style={{ width: '100%', padding: '7px 9px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)', resize: 'vertical', fontFamily: 'inherit', fontSize: 12, background: '#fff' }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void runIntent(); } }} />
+                  <button onClick={runIntent} disabled={aiBusy || !aiText.trim()} style={{ width: '100%', marginTop: 5, padding: '7px 0', border: 'none', borderRadius: 'var(--r-md)', background: aiBusy ? '#9db8e8' : 'var(--c-primary)', color: '#fff', cursor: aiBusy ? 'wait' : 'pointer', fontSize: 12, fontWeight: 600 }}>{aiBusy ? 'AI 理解中…' : aiError ? '重新发送' : chat.length ? '发送' : '生成方案'}</button>
+                  {aiBusy && <button onClick={() => aiRequest.current?.abort()} style={{ width: '100%', marginTop: 4 }}>取消请求</button>}
+                  {aiError && <div role="alert" style={{ color: '#c0392b', fontSize: 11, marginTop: 4 }}>✖ {aiError}</div>}
                   {manualChanges.size > 0 && (
                     <div style={{ color: '#8a7a3a', fontSize: 10, marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                       <span>已锁定</span>

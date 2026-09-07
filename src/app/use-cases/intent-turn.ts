@@ -2,6 +2,7 @@ import type { KnowledgeBase } from '../../knowledge/types';
 import type { FrameSpec } from '../../engine/types';
 import { extractIntent } from '../../engine/extract';
 import { intentToSpec, type IntentResult } from '../../engine/intent';
+import { generateFrame } from '../../engine/generate';
 
 /**
  * AI 意图对话用例（Application 层，架构17§六）：一轮用户输入 → 上下文组装（多句记忆/
@@ -39,20 +40,20 @@ export interface IntentTurnOutput {
   aiReply: string;
 }
 
-export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase): Promise<IntentTurnOutput> {
+export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase, signal?: AbortSignal): Promise<IntentTurnOutput> {
   const { userMsg, chat, spec, hasActivePlan, unsupportedSaved, manualChanges, lastProductType } = input;
   // 多句记忆：近10轮对话 + 完整方案状态（含抽屉/中柱/颜色）+ 降级历史，模型可跨轮指代
-  const history = chat.slice(-10).map((m) => ({
+  const history = chat.filter(m => m.role !== 'system').slice(-20).map((m) => ({
     role: (m.role === 'ai' ? 'assistant' : 'user') as 'assistant' | 'user',
     content: m.text,
   }));
   const stateJson = hasActivePlan ? `\n[当前方案参数] ${JSON.stringify({
+    ...spec,
+    productType: lastProductType,
     width: spec.width, depth: spec.depth, height: spec.height,
     loadKg: spec.loadKg, loadType: spec.loadType, mobility: spec.mobility,
     layers: spec.shelfCount + 1, topPanel: spec.topPanel, shelfPanel: spec.shelfPanel,
     drawerCount: spec.drawerCount, drawerKind: spec.drawerKind,
-    centerColumn: spec.partitions ? `${spec.partitions.cols.length}列分区(${spec.partitions.cols.map((c) => c?.type ?? '空').join('/')})`
-      : spec.centerColumn ? `双列分区(左${spec.centerColumn.left?.type ?? '空'}/右${spec.centerColumn.right?.type ?? '空'})` : undefined,
     profileColor: spec.profileColor, archetype: spec.archetype,
     hangRail: spec.hangRail,
     workbenchDeskTopHeightMm: spec.workbenchDeskTopHeightMm,
@@ -65,7 +66,7 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase): 
   const manualNote = manualChanges.size > 0
     ? `\n[用户手动锁定项，除非本轮明确改口否则保持：${[...manualChanges.values()].join('，')}]`
     : '';
-  const extraction = await extractIntent(userMsg + stateJson + unsupNote + manualNote, history);
+  const extraction = await extractIntent(userMsg, history, { signal, context: stateJson + unsupNote + manualNote });
   const result = intentToSpec(extraction, kb);
   // 新物件判定：产品类型变化 = 全新方案，解除旧锁定/降级历史，防止旧手动值污染新方案
   const newProduct = lastProductType != null && extraction.productType !== 'other'
@@ -74,6 +75,33 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase): 
     ? extraction.productType : lastProductType;
   const explicit = new Set(extraction._explicitFields ?? []);
   const guarded = { ...result.spec };
+  if (hasActivePlan && !newProduct) {
+    // Extraction 无法表达分区比例、梁截面等全部编辑参数。未明确提及的字段必须原样保留，
+    // 不能靠 LLM 复述上下文后再用 intent 默认值重建整个方案。
+    const preserve: Partial<Record<keyof FrameSpec, string>> = {
+      width: 'dimensions.width', depth: 'dimensions.depth', height: 'dimensions.height',
+      loadKg: 'load.totalKg', loadType: 'load.type', mobility: 'mobility', scene: 'scene',
+      shelfCount: 'layers', hangRail: 'hangRail', topPanel: 'panels', shelfPanel: 'panels', bottomPanel: 'panels',
+      backPanel: 'panels', leftPanel: 'panels', rightPanel: 'panels', doorPanel: 'panels',
+      drawerCount: 'panels', drawerKind: 'panels', profileColor: 'appearance.color',
+      vibration: 'environment.vibration',
+    };
+    for (const [key, path] of Object.entries(preserve)) {
+      if (!explicit.has(path)) (guarded as unknown as Record<string, unknown>)[key] = spec[key as keyof FrameSpec];
+    }
+    for (const key of ['beamSectionId', 'centerColumn', 'partitions', 'brace', 'ledStrip', 'topPanelMode', 'doorHinge',
+      'workbenchDeskTopHeightMm', 'workbenchLowerZoneRatio', 'workbenchUpperShelfDepthRatio'] as const) {
+      (guarded as unknown as Record<string, unknown>)[key] = spec[key];
+    }
+    // 不允许无依据降级原有高风险标记；截面重选仍受手动锁定守护。
+    guarded.highRisk = spec.highRisk || result.spec.highRisk;
+    guarded.archetype = spec.archetype ?? result.spec.archetype;
+    const structuralChange = ['dimensions.width', 'dimensions.depth', 'dimensions.height', 'load.totalKg', 'load.type', 'scene', 'mobility', 'materialSystem'].some(k => explicit.has(k));
+    if (!structuralChange || spec.beamSectionId || spec.partitions || spec.centerColumn) {
+      guarded.sectionId = spec.sectionId;
+      guarded.connectorId = spec.connectorId;
+    }
+  }
   const nextManual = newProduct ? new Map<string, string>() : new Map(manualChanges);
   if (!newProduct) {
     for (const key of manualChanges.keys()) {
@@ -85,12 +113,15 @@ export async function runIntentTurn(input: IntentTurnInput, kb: KnowledgeBase): 
       }
     }
   }
+  // 在提交 UI 状态之前验证几何可生成；失败保留旧方案而非把画布清空。
+  generateFrame(guarded, kb);
+  result.spec = guarded;
   const aiReply = [
     `已更新方案：宽${guarded.width}×深${guarded.depth}×高${guarded.height}mm，${guarded.sectionId}，载荷${guarded.loadKg}kg`,
     newProduct && manualChanges.size > 0 ? '🔓 检测到新物件类型，已解除此前手动锁定项' : '',
     result.unsupported.length ? `🚧 已存入方案草稿但当前版本暂不支持：${result.unsupported.join('、')}` : '',
     result.riskFlags.length ? `⚠ ${result.riskFlags[0]}` : '',
-    result.questions.length ? `❓ ${result.questions[0]}` : '参数已齐，可微调或导出清单',
+    result.questions.length ? `❓ ${result.questions[0]}` : '方案已生成，请复核结构校验与实际加工条件后导出参考清单',
   ].filter(Boolean).join('\n');
   return { guarded, result, nextManual, newProduct, productType, aiReply };
 }
