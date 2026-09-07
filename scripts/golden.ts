@@ -427,7 +427,10 @@ console.log(failures ? `\n== 13. DXF 导出（跳过） ==` : '== 13. DXF 导出
   const holeOps = m.cutList.reduce((sum, c) => sum + c.ops.length, 0);
   if (circles < holeOps) fail(`DXF 圆实体 ${circles} < 加工孔数 ${holeOps}`);
   const texts = (dxf.match(/\nTEXT\n/g) ?? []).length;
-  if (texts !== m.cutList.length) fail(`DXF 件号标注 ${texts} ≠ 件号数 ${m.cutList.length}`);
+  if (texts !== m.cutList.length + holeOps + 1) fail('DXF 必须包含件号、每个加工面的标注及参考用途说明');
+  for (const c of m.cutList) {
+    if (dxf.split(`\n1\n${c.partNo}  ${c.sectionId}  L`).length !== 2) fail(`DXF 件号 ${c.partNo} 应且仅应标注一次`);
+  }
   if (!failures) ok(`DXF 导出通过：${m.cutList.length} 件号 · ${circles} 孔标记 · 头尾完整`);
 }
 

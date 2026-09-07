@@ -40,13 +40,14 @@ function partEntities(item: CutListItem, sectionWidth: number, ox: number, oy: n
     } else {
       out.push(circle(ox + op.fromStart, oy + Wd / 2, op.diameter / 2));
     }
+    out.push(text(ox + op.fromStart, oy - 8, 4, `${op.face} @${op.fromStart} D${op.diameter}`));
   }
   return out;
 }
 
 /** 切割清单 → 单张 DXF（全部件号纵向平铺） */
 export function cutListToDxf(cutList: CutListItem[], sectionWidth: number): string {
-  const entities: string[] = [];
+  const entities: string[] = [text(0, -30, 6, 'REFERENCE ONLY - projected hole positions; verify machining faces and supplier profile before fabrication.')];
   let oy = 0;
   for (const item of [...cutList].sort((a, b) => b.length - a.length)) {
     entities.push(...partEntities(item, sectionWidth, 0, oy));

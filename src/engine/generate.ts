@@ -674,15 +674,17 @@ export function generateFrame(spec: FrameSpec, kb: KnowledgeBase): FrameModel {
     return sum + (p.size[0] / 1000) * (p.size[1] / 1000) * kgPerM2;
   }, 0);
   const accKg = accessories.reduce((sum, a) => sum + a.weightKg, 0);
-  const weightKg = sec.weightPerMeter != null
-    ? (totalLengthMm / 1000) * sec.weightPerMeter + panelKg + accKg : null;
+  const memberSections = new Map(kb.sections.map((s) => [s.section.id, s.section]));
+  const weightKg = members.every((m) => memberSections.get(m.sectionId)?.weightPerMeter != null)
+    ? members.reduce((sum, m) => sum + m.length / 1000 * memberSections.get(m.sectionId)!.weightPerMeter!, 0) + panelKg + accKg : null;
 
   // 全 BOM 价格明细（未税估价）：型材/板材/连接件/紧固件/加工费/附件
   const fprice = (sku: string) => kb.fasteners[sku]?.price ?? 0;
   const r2 = (v: number) => Math.round(v * 100) / 100;
-  const profile = r2(sec.price.perMeter != null ? (totalLengthMm / 1000) * sec.price.perMeter : 0);
+  const profile = r2(members.reduce((sum, m) => sum + m.length / 1000 * (memberSections.get(m.sectionId)?.price.perMeter ?? 0), 0));
   const panelsCost = r2(panelList.reduce((sum, p) => sum + p.priceCny * p.qty, 0));
-  const connectorsCost = r2(joints.length * conn.bom.reduce((sum, b) => sum + (b.priceUntaxed ?? fprice(b.sku)) * b.qty, 0));
+  const connectorsCost = r2(joints.reduce((sum, j) => sum + kb.connectors.find((c) => c.connector.id === j.connectorId)!.connector.bom
+    .reduce((subtotal, b) => subtotal + (b.priceUntaxed ?? fprice(b.sku)) * b.qty, 0), 0));
   // 脚轮/LED 的 mount 紧固件即附件本体，归入附件项避免重计
   const fastenersCost = r2(mounts.filter((mt) => mt.method !== 'caster-stem' && mt.method !== 'foot-stem' && mt.method !== 'drawer-slide' && mt.method !== 'slot-embed')
     .reduce((sum, mt) => sum + mt.fasteners.reduce((a, f) => a + fprice(f.sku) * f.qty, 0), 0));

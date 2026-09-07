@@ -8,6 +8,7 @@ import { nestCutList } from './engine/nesting';
 import { download, downloadCsv, assemblyText, dxfBlob, cutListRows, bomRows, tolOf } from './app/use-cases/exports';
 import { runIntentTurn } from './app/use-cases/intent-turn';
 import { presetSpec } from './app/use-cases/presets';
+import { manufacturingGate } from './app/use-cases/export-gate';
 import { buildAssemblySteps } from './engine/assembly';
 import type { FrameSpec, ModelStatus } from './engine/types';
 import { Viewer, type RenderMember, type RenderJoint, type RenderMachining, type RenderPanel, type RenderAccessory, type RenderMountPoint, type RenderDim, type RenderBubble, type Selection } from './viewer/Viewer';
@@ -375,9 +376,10 @@ export default function App() {
   const lengthTarget: Record<string, string> = { post: '总高 H 同步调整', 'beam-x': '总宽 W 同步调整', 'beam-z': '总深 D 同步调整' };
 
   const exportGate = (): boolean => {
-    if (!model) return false;
-    if (model.status === 'invalid') { alert('方案存在结构错误（见结构校验红色项），禁止导出制造文件。请先修复。'); return false; }
-    if (model.status === 'needs-confirmation') { return confirm('方案存在警告项（见结构校验），确认已知晓风险并继续导出？'); }
+    const gate = manufacturingGate(model);
+    if (gate.blocked) { alert(gate.reason); return false; }
+    const warnings = [...gate.warnings, ...(aiResult?.unsupported ?? unsupportedSaved).map(s => `未实现的需求：${s}`)];
+    if (warnings.length) return confirm(`以下事项尚需复核：\n${warnings.join('\n')}\n\n文件仅供设计/试装参考，非承重认证。确认已知晓并继续导出？`);
     return true;
   };
 
@@ -428,21 +430,19 @@ export default function App() {
   const warnCount = model?.checks.filter((c) => c.level === 'warn').length ?? 0;
   // 导出灰显引导（22号 P0#7）：hover 显示阻断原因，指引右栏校验定位修复
   const exportBlockReason = useMemo(() => {
-    if (!model) return '尚未生成方案';
-    if (model.status !== 'invalid') return null;
-    const firstErr = model.checks.find((c) => c.level === 'error');
-    return `存在 ${errCount} 个错误，禁止导出。首个：${firstErr?.message ?? ''}——点击右栏校验条目可定位问题构件`;
-  }, [model, errCount]);
+    const gate = manufacturingGate(model);
+    return gate.blocked ? gate.reason : null;
+  }, [model]);
 
   const statusColor = model?.status === 'valid'
-    ? { bg: 'var(--c-success-bg)', fg: 'var(--c-success)', icon: '✓', text: '可制造' }
+    ? { bg: 'var(--c-success-bg)', fg: 'var(--c-success)', icon: '✓', text: '规则通过' }
     : model?.status === 'needs-confirmation'
     ? { bg: 'var(--c-warning-bg)', fg: 'var(--c-warning)', icon: '⚠', text: `${warnCount} 警告` }
     : model?.status === 'invalid'
     ? { bg: 'var(--c-error-bg)', fg: 'var(--c-error)', icon: '✖', text: `${errCount} 错误` }
     : null;
 
-  const exportDisabled = !model || model.status === 'invalid';
+  const exportDisabled = manufacturingGate(model).blocked;
   const exportBtnStyle = (disabled: boolean) => ({
     fontSize: 11, padding: '4px 8px', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)' as const,
     background: 'var(--c-surface-elevated)', color: disabled ? 'var(--c-text-muted)' : 'var(--c-text-secondary)',
@@ -511,6 +511,10 @@ export default function App() {
         </div>
       </header>
 
+      <div style={{ padding: '4px 14px', fontSize: 11, color: 'var(--c-text-secondary)', borderBottom: '1px solid var(--c-border)' }}>
+        设计辅助 · 非承重认证。下单前请复核截面、孔位、五金与载荷；STEP 仅含型材/板材外形（不含加工孔及连接件），DXF 为孔位投影参考。
+      </div>
+
       {/* ═══════ 主区域：左栏 + 3D画布 + 右栏 ═══════ */}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 
@@ -533,7 +537,7 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                     <span style={{ width: 6, height: 6, borderRadius: 1, background: 'var(--c-primary)', display: 'inline-block' }} />
                     <span style={{ fontSize: 9, letterSpacing: '0.14em', color: 'var(--c-primary)', fontWeight: 700 }}>AI 设计台</span>
-                    <span style={{ fontSize: 9, color: 'var(--c-text-muted)', marginLeft: 'auto' }}>一句话→可制造方案</span>
+                    <span style={{ fontSize: 9, color: 'var(--c-text-muted)', marginLeft: 'auto' }}>一句话→设计草案</span>
                   </div>
                   {chat.length > 0 && (
                     <div style={{ maxHeight: 180, overflowY: 'auto', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -794,6 +798,7 @@ export default function App() {
         {/* ── 3D 画布（主导区域） ── */}
         {/* minWidth:0 防 canvas 固有宽度撑住 flex 项，把右栏挤出屏幕 */}
         <main style={{ flex: 1, minWidth: 0, position: 'relative', background: '#f5f6f8' }}>
+          {result.error && <div role="alert" style={{ position: 'absolute', top: 115, left: 16, right: 16, zIndex: 2, padding: 12, borderRadius: 6, background: 'var(--c-error-bg)', color: 'var(--c-error)', fontSize: 13 }}>无法生成方案：{result.error}。请在参数面板修正，或选择样例重新开始。</div>}
           <Viewer items={shownItems} joints={mode === 'structure' ? shownJoints : []} machining={mode !== 'appearance' && explode === 0 ? machining : []} panels={shownPanels} accessories={shownAccessories} mountPoints={mode === 'structure' && explode === 0 ? mountPoints : []} dims={explode === 0 ? dims : []} drawing={mode === 'drawing'} bubbles={explode === 0 ? bubbles : []} focusRequest={focusRequest} focusY={spec.height / 2} onSelect={setSelection} selection={selection} warnMemberIds={warnMemberIds} profileColor={spec.profileColor} highlightedPartNo={highlightedPartNo} />
           {/* 视图模式工具条 — 三模式明确分工 */}
           <div style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>

@@ -2,11 +2,13 @@ import type { FrameModel } from '../engine/types';
 import type { KnowledgeBase } from '../knowledge/types';
 import { sectionOutlinePoints, sectionCoreHoles } from '../engine/sectionOutline';
 import type { StepRequest } from './stepWorker';
+import { assertManufacturingExport } from '../app/use-cases/export-gate';
 
 let worker: Worker | null = null;
 
 /** FrameModel → STEP Blob（Worker 惰性加载 OCCT wasm，首次导出约需数秒） */
 export function exportStepBlob(model: FrameModel, kb: KnowledgeBase): Promise<Blob> {
+  assertManufacturingExport(model);
   worker ??= new Worker(new URL('./stepWorker.ts', import.meta.url), { type: 'module' });
   const outlineCache = new Map<string, { pts: [number, number][]; holes: { x: number; y: number; r: number }[] }>();
   const outlineFor = (sectionId: string) => {
