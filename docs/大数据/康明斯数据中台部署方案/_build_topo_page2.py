@@ -175,7 +175,7 @@ chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nFE 部署在 Maste
 chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
 chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
 chip("boundaryZeta", "boundaryZone", "SeaTunnel · Ambari 栈内管理\nWeb×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
-note("boundaryAcceptance", "boundaryZone", "新集群安装与验收（见清单 §8 / §13）：\n• 空环境安装、平台建库与首次备份\n• 已验证部署包、驱动与新环境配置一致\n• 计算 / 连接器 / 权限 / 恢复联合验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
+note("boundaryAcceptance", "boundaryZone", "部署与功能验证（清单第 10～11 章）\n• 组件安装、平台建库与首次备份\n• 配置下发、角色状态及重启检查\n• 采集 / 调度 / 查询 / 权限功能验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
 
 zone("biZone", "数据消费与互通", 40, 1440, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
@@ -190,12 +190,12 @@ flow_descriptions = [
     "④ Flink / SeaTunnel 消费 Kafka 入湖/入仓",
     "⑤ Doris FE 接 SQL，Worker BE 计算并返回结果",
     "⑥ 数据 API 后端调用 Doris / Kyuubi / HDFS",
-    "⑦ Spark 作业与总部双向传输（见清单 §5.2）",
+    "⑦ Spark 作业与总部双向传输（清单 7.7）",
     "⑧ 管控面：调度、治理、指标与日志（虚线）",
 ]
 for i, label in enumerate(flow_descriptions):
     note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1610 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "本图为新建集群部署目标。Ambari 栈内管理包含 SeaTunnel（Web / Master / Worker）；Kafka、PostgreSQL 等按域外方式管理。\n14 台公共服务：node_exporter · chrony · rsyslog。编号线为主要逻辑链路；首次安装见 §8.2，资源与恢复见 §6 / §7 / §12，验收见 §13。", 40, 1720, 2120, 58)
+note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1720, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
@@ -313,7 +313,7 @@ def validate_diagrams(xml):
     assert "元库：PostgreSQL" in web.get("value", ""), "Web PostgreSQL metadata store missing"
     boundary = next(c for c in items if c.get("id") == "boundaryZeta")
     assert "SeaTunnel · Ambari 栈内管理" in boundary.get("value", ""), "SeaTunnel management scope missing"
-    assert not any(re.search(r"待适配|适配待验收|迁移|缩容|退役", c.get("value", "")) for c in items), "stale deployment scenario"
+    assert not any(re.search(r"待适配|适配待验收|迁移|缩容|退役|已打通|项目方确认|用户确认|§", c.get("value", "")) for c in items), "non-customer-facing label"
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
     hosts = [c for c in physical.findall(".//mxCell") if c.get("parent") in {"rackA", "rackB"}]
