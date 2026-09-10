@@ -1,4 +1,4 @@
-"""更新14台主机与单实例控制服务，保留物理页的网络设备与连线。"""
+"""生成14台新集群与单实例控制服务拓扑，SeaTunnel Web正式接入PostgreSQL。"""
 import base64
 import io
 import pathlib
@@ -79,7 +79,7 @@ def edge(cid, src, dst, label, color, exit_xy, entry_xy, points=None, dashed=0, 
         f'exitX={ex};exitY={ey};exitDx=0;exitDy=0;entryX={nx};entryY={ny};entryDx=0;entryDy=0;" edge="1" parent="1" source="{src}" target="{dst}">'
         f'<mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
 
-cells.append(f'<mxCell id="title2" value="重庆康明斯数据中台 — 软件部署拓扑图" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="2120" height="40" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="title2" value="重庆康明斯数据中台 — 新建集群 · 软件部署拓扑图" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="2120" height="40" as="geometry" /></mxCell>')
 
 zone("srcZone", "数据源", 40, 80, 240, 360, "#f5f5f5", "#666666", 100)
 sources = [
@@ -124,10 +124,10 @@ for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"),
                                 ("DS · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
                                 ("OpenSearch（检索）", "opensearch"), ("Ranger（权限）", "apache"),
                                 ("Ranger KMS（密钥）", "apache"), ("异机备份目录（非从库）", None),
-                                ("SeaTunnel · Web（唯一）\nPG 适配待验收", "seatunnel"),
+                                ("SeaTunnel · Web（唯一）\n元库：PostgreSQL", "seatunnel"),
                                 ("OpenMetadata · 采集任务", "openmetadata")]):
     col, row = i % 2, i // 2
-    chip(f"ut2c{i}", "ut2", lbl, 10 + col * 210, 36 + row * 48, 200, 40, "#d6b656", lg, dashed=(i == 8))
+    chip(f"ut2c{i}", "ut2", lbl, 10 + col * 210, 36 + row * 48, 200, 40, "#d6b656", lg)
 
 zone("clusterA", "共享主机池 · Hadoop + Doris（逻辑服务分离，Worker 物理混部）", 40, 540, 1500, 830, "#f8cecc", "#b85450", 28)
 note("quorum", "clusterA", "Master ×3  ·  HDFS / YARN 主控与 ZooKeeper、JournalNode、Doris FE", 25, 42, 1450, 30, 14)
@@ -171,11 +171,11 @@ for i in range(3):
 note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双进程仍属于一个硬件故障域", 18, 263, 474, 52)
 
 zone("boundaryZone", "服务边界与实施条件", 1650, 930, 510, 655, "#fff2cc", "#d6b656")
-chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nBE 已在 Worker 卡片中，不另计服务器", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
+chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nFE 部署在 Master，BE 部署在 Worker", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
 chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
-chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n无第二控制实例，执行 Worker×4 保留", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
-chip("boundaryZeta", "boundaryZone", "SeaTunnel：Master×1 + Worker×4\n唯一 Master 在 gw-01，故障需状态恢复\nWeb×1 在 util-02，PG 适配验收后启用\n网关 VIP 不提供 Master 自动接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
-note("boundaryPending", "boundaryZone", "上线前必须关闭（见清单 §13）：\n• Web 的 PG / Zeta 适配（虚线）\n• Spark / HMS 与连接器兼容联调\n• 逐组件授权、状态恢复、混部压测\n本图为设计，不表示全栈已验收。", 18, 482, 474, 138)
+chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
+chip("boundaryZeta", "boundaryZone", "SeaTunnel：Web×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nPostgreSQL 接入已打通（项目确认）\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
+note("boundaryAcceptance", "boundaryZone", "新集群安装与验收（见清单 §8 / §13）：\n• 空环境安装、平台建库与首次备份\n• 已验证部署包、驱动与新环境配置一致\n• 计算 / 连接器 / 权限 / 恢复联合验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
 
 zone("biZone", "数据消费与互通", 40, 1440, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
@@ -195,7 +195,7 @@ flow_descriptions = [
 ]
 for i, label in enumerate(flow_descriptions):
     note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1610 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "14 台公共服务：node_exporter · chrony · rsyslog；Ambari 仅管理已验证的栈内服务。编号线为主要逻辑链路，非逐端口连线。\n资源与故障边界见清单 §6 / §7 / §12；版本、授权、端口和验收条件见 §13。", 40, 1720, 2120, 58)
+note("commonNote", "1", "本图为新建集群部署目标。14 台公共服务：node_exporter · chrony · rsyslog；Ambari 仅管理已验证的栈内服务。\n编号线为主要逻辑链路；首次安装见清单 §8.2，资源与恢复见 §6 / §7 / §12，版本、授权、端口和验收见 §13。", 40, 1720, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
@@ -215,7 +215,7 @@ def physical_page(existing):
     root = diagram.find("mxGraphModel/root")
     assert root is not None
     by_id = {cell.get("id"): cell for cell in root.findall("mxCell")}
-    by_id["title1"].set("value", "重庆康明斯数据中台 — 物理拓扑图（14 台裸机 / 双机柜 / Worker 与 Doris BE 混部）")
+    by_id["title1"].set("value", "重庆康明斯数据中台 — 新建集群物理拓扑图（14 台裸机 / 双机柜 / Worker 与 Doris BE 混部）")
     firewall = by_id["fw"].find("mxGeometry")
     assert firewall is not None
     for edge_id, source_id, entry_x, lane_y in (
@@ -261,7 +261,7 @@ def physical_page(existing):
             })
             ET.SubElement(cell, "mxGeometry", {"x": "15", "y": str(45 + i * 66), "width": "630", "height": "55", "as": "geometry"})
     by_id["lg4"].set("value", "Worker ×4（含 Doris BE）")
-    by_id["lg6"].set("value", "Doris BE×4 · 非独立主机")
+    by_id["lg6"].set("value", "Doris BE×4 · 与 Worker 共机")
     by_id["lg8"].set("value", "每台双 25GbE 上联，1GbE 独立带外；PG×1 在 util-01；DS 控制服务各×1 在 util-02；SeaTunnel Master×1 在 gw-01。")
     by_id["legend"].find("mxGeometry").set("y", "990")
     by_id["legend"].find("mxGeometry").set("height", "115")
@@ -309,7 +309,9 @@ def validate_diagrams(xml):
         assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", label), f"IP in software page: {label}"
         assert not re.search(r"\b\d+\s*(?:GiB|MiB|GB|TB|GbE)\b", label), f"hardware spec in software page: {label}"
     web = next(c for c in items if c.get("value", "").startswith("SeaTunnel · Web"))
-    assert "dashed=1" in web.get("style", "") and "待验收" in web.get("value", "")
+    assert "dashed=1" not in web.get("style", ""), "Web is a planned deployed service, not a deferred component"
+    assert "元库：PostgreSQL" in web.get("value", ""), "Web PostgreSQL metadata store missing"
+    assert not any(re.search(r"待适配|适配待验收|迁移|缩容|退役", c.get("value", "")) for c in items), "stale deployment scenario"
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
     hosts = [c for c in physical.findall(".//mxCell") if c.get("parent") in {"rackA", "rackB"}]
