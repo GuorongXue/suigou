@@ -37,7 +37,7 @@ def export_document(source):
     h1 { font-size: 22pt; line-height: 1.4; margin: 4mm 0 8mm; padding-bottom: 5mm; border-bottom: 2px solid #314c65; }
     h2 { font-size: 15pt; line-height: 1.4; margin: 6mm 0 4mm; color: #233c53; }
     h2.chapter { margin-top: 7mm; padding-bottom: 3mm; border-bottom: 1px solid #c6cfd6; }
-    #scope, #appendix-a, #appendix-b, #appendix-c { break-before: page; margin-top: 0; }
+    #scope, #handover, #appendix-a, #appendix-b, #appendix-c { break-before: page; margin-top: 0; }
     h3 { font-size: 12pt; margin: 6mm 0 3mm; color: #263b4d; }
     h4 { font-size: 10.5pt; margin: 5mm 0 2mm; }
     h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
