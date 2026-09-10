@@ -1,4 +1,4 @@
-"""更新14台主机落位及软件组件页，保留物理页的网络设备与连线。"""
+"""更新14台主机与单实例控制服务，保留物理页的网络设备与连线。"""
 import base64
 import io
 import pathlib
@@ -96,16 +96,16 @@ for i, (label, logo) in enumerate(sources):
 zone("gwZone", "Gateway ×2 · 接入与提交服务（入口主备）", 380, 80, 790, 360, "#dae8fc", "#6c8ebf")
 host("gw1", "gwZone", "ccec-gw-01", 15, 48, 370, 295, "#6c8ebf")
 for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL网关）", "apache"),
-                                ("Hue（SQL工作台）", "apache"), ("Knox（SSO网关）", "apache"),
-                                ("Hive · Metastore", "hive"), ("SeaTunnel · Master（主）", "seatunnel"),
+                                ("Hue（SQL工作台）", "apache"), ("Knox（REST网关）", "apache"),
+                                ("Hive · Metastore", "hive"), ("SeaTunnel · Master（唯一）", "seatunnel"),
                                 ("PLC4X 采集（主）", "plc4x"), ("APISIX 网关-1", "apisix"),
                                 ("keepalived（入口主）", None), ("Spark Client（提交）", "spark")]):
     col, row = i % 2, i // 2
     chip(f"gw1c{i}", "gw1", lbl, 10 + col * 180, 36 + row * 48, 170, 40, "#6c8ebf", lg)
 host("gw2", "gwZone", "ccec-gw-02", 405, 48, 370, 295, "#6c8ebf")
 for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL网关）", "apache"),
-                                ("Knox（SSO网关）", "apache"), ("Hive · Metastore", "hive"),
-                                ("SeaTunnel · Master（备）", "seatunnel"), ("APISIX 网关-2", "apisix"),
+                                ("Knox（REST网关）", "apache"), ("Hive · Metastore", "hive"),
+                                ("APISIX 网关-2", "apisix"),
                                 ("数据 API 后端（单实例）", None), ("Spark Client（提交）", "spark"),
                                 ("PLC4X 采集（冷备）", "plc4x"), ("keepalived（入口备）", None)]):
     col, row = i % 2, i // 2
@@ -116,15 +116,16 @@ host("ut1", "utilZone", "ccec-util-01 · 元库与监控", 15, 48, 420, 295, "#d
 for i, (lbl, lg) in enumerate([("Ambari Server", "apache"), ("Ambari Metrics", "apache"),
                                 ("Prometheus（监控）", "prometheus"), ("Grafana（大屏）", "grafana"),
                                 ("Alertmanager（告警）", "prometheus"), ("PostgreSQL（单实例）", "postgresql"),
-                                ("DS · API Server-1", "dolphinscheduler"), ("PG 定时备份 / 监控", "postgresql")]):
+                                ("PG 定时备份 / 监控", "postgresql"), ("rsyslog（日志汇聚）", None)]):
     col, row = i % 2, i // 2
     chip(f"ut1c{i}", "ut1", lbl, 10 + col * 205, 36 + row * 48, 195, 40, "#d6b656", lg)
 host("ut2", "utilZone", "ccec-util-02 · 调度与治理", 455, 48, 430, 295, "#d6b656")
-for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"), ("DS · API Server-2", "dolphinscheduler"),
-                                ("DS · Alert Server", "dolphinscheduler"), ("OpenMetadata 治理", "openmetadata"),
+for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"), ("DS · API Server（唯一）", "dolphinscheduler"),
+                                ("DS · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
                                 ("OpenSearch（检索）", "opensearch"), ("Ranger（权限）", "apache"),
                                 ("Ranger KMS（密钥）", "apache"), ("异机备份目录（非从库）", None),
-                                ("SeaTunnel Web\nPG 适配待验收", "seatunnel")]):
+                                ("SeaTunnel · Web（唯一）\nPG 适配待验收", "seatunnel"),
+                                ("OpenMetadata · 采集任务", "openmetadata")]):
     col, row = i % 2, i // 2
     chip(f"ut2c{i}", "ut2", lbl, 10 + col * 210, 36 + row * 48, 200, 40, "#d6b656", lg, dashed=(i == 8))
 
@@ -148,19 +149,20 @@ for mi, (cid, name, comps) in enumerate(masters):
         col, row = i % 2, i // 2
         chip(f"{cid}c{i}", cid, lbl, 12 + col * 222, 42 + row * 55, 212, 44, "#d79b00" if lg == "doris" else "#82b366", lg)
 
-note("workerTitle", "clusterA", "Worker ×4  ·  每台 1 个 Doris BE，Doris 数据盘独占 NVMe", 25, 340, 1450, 30, 14)
+note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，Doris BE 每台一份；计算容器共享 YARN 配额", 25, 340, 1450, 30, 14)
 wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("Spark · Driver / Executor（YARN 容器）", "spark"),
-          ("Flink · JM / TM（YARN 容器）", "flink"), ("DS · 调度 Worker", "dolphinscheduler"),
+          ("Flink · JM / TM（YARN 容器）", "flink"), ("Tez · AM / Task（YARN 容器）", "apache"),
+          ("DS · 执行 Worker / Client", "dolphinscheduler"),
           ("SeaTunnel · Zeta Worker", "seatunnel")]
 for wi in range(WORKER_COUNT):
     cid = f"w{wi+1}"
     host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 385, 344, 330, "#b85450")
     for i, (lbl, lg) in enumerate(wcomps):
-        chip(f"{cid}c{i}", cid, lbl, 12, 38 + i * 40, 320, 32, "#b85450", lg)
-    chip(f"{cid}be", cid, f"Doris · BE-{wi+1}（混部 / 独立盘）", 12, 278, 320, 36, "#d79b00", "doris", fill="#FFF2DC")
+        chip(f"{cid}c{i}", cid, lbl, 12, 36 + i * 36, 320, 30, "#b85450", lg)
+    chip(f"{cid}be", cid, f"Doris · BE-{wi+1}（混部 / 独立存储）", 12, 290, 320, 28, "#d79b00", "doris", fill="#FFF2DC")
 
-chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris 三副本使用独立 NVMe，不重复计入 HDFS。\n当前 4 个 DataNode 不启用 EC。Spark / Flink 容器位置随作业调度，图中表示可运行角色。",
+chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris 三副本独立计账，不重复计入 HDFS。\n当前 4 个 DataNode 不启用 EC。Spark / Flink / Tez 容器位置随作业调度，图中表示可运行角色。",
      25, 745, 1450, 60, "#b85450", "iceberg", fill="#FFF8F8")
 
 zone("kafkaZone", "Kafka ×3 · 独立主机组（KRaft）", 1650, 540, 510, 330, "#e1d5e7", "#9673a6")
@@ -168,11 +170,12 @@ for i in range(3):
     chip(f"k{i+1}", "kafkaZone", f"ccec-kafka-0{i+1}\nController + Broker（独立进程，同机）", 18, 52 + i * 70, 474, 58, "#9673a6", "kafka", fill="#FFFFFF")
 note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双进程仍属于一个硬件故障域", 18, 263, 474, 52)
 
-zone("boundaryZone", "服务边界与恢复方式", 1650, 930, 510, 440, "#fff2cc", "#d6b656")
-chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nBE 已在 Worker 卡片中，不另计服务器", 18, 55, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
-chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 145, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
-chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master×1 / API×2\nMaster 故障停止新任务编排；API 双实例\n不替代 Master 高可用", 18, 259, 474, 86, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
-note("boundaryPending", "boundaryZone", "虚线组件为待验收项：SeaTunnel Web 的\nPostgreSQL 适配通过后启用。", 18, 359, 474, 58)
+zone("boundaryZone", "服务边界与实施条件", 1650, 930, 510, 655, "#fff2cc", "#d6b656")
+chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nBE 已在 Worker 卡片中，不另计服务器", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
+chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
+chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n无第二控制实例，执行 Worker×4 保留", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
+chip("boundaryZeta", "boundaryZone", "SeaTunnel：Master×1 + Worker×4\n唯一 Master 在 gw-01，故障需状态恢复\nWeb×1 在 util-02，PG 适配验收后启用\n网关 VIP 不提供 Master 自动接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
+note("boundaryPending", "boundaryZone", "上线前必须关闭（见清单 §13）：\n• Web 的 PG / Zeta 适配（虚线）\n• Spark / HMS 与连接器兼容联调\n• 逐组件授权、状态恢复、混部压测\n本图为设计，不表示全栈已验收。", 18, 482, 474, 138)
 
 zone("biZone", "数据消费与互通", 40, 1440, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
@@ -183,7 +186,7 @@ chip("bi4", "biZone", "总部 Databricks\n双向传输 / 合规审批", 1135, 58
 flow_descriptions = [
     "① 数据源接入：SeaTunnel / CDC / PLC4X",
     "② 事件与实时数据 → Kafka 缓冲",
-    "③ Gateway 提交作业 → YARN / Zeta",
+    "③ Gateway / DS Worker 提交 → YARN / Zeta",
     "④ Flink / SeaTunnel 消费 Kafka 入湖/入仓",
     "⑤ Doris FE 接 SQL，Worker BE 计算并返回结果",
     "⑥ 数据 API 后端调用 Doris / Kyuubi / HDFS",
@@ -192,7 +195,7 @@ flow_descriptions = [
 ]
 for i, label in enumerate(flow_descriptions):
     note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1610 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "14 台公共服务：node_exporter · chrony · rsyslog；Ambari 仅管理已验证的栈内服务。\n备份、资源限额与恢复边界以部署清单 §6、§7、§12 为准。", 40, 1720, 2120, 58)
+note("commonNote", "1", "14 台公共服务：node_exporter · chrony · rsyslog；Ambari 仅管理已验证的栈内服务。编号线为主要逻辑链路，非逐端口连线。\n资源与故障边界见清单 §6 / §7 / §12；版本、授权、端口和验收条件见 §13。", 40, 1720, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
@@ -259,7 +262,7 @@ def physical_page(existing):
             ET.SubElement(cell, "mxGeometry", {"x": "15", "y": str(45 + i * 66), "width": "630", "height": "55", "as": "geometry"})
     by_id["lg4"].set("value", "Worker ×4（含 Doris BE）")
     by_id["lg6"].set("value", "Doris BE×4 · 非独立主机")
-    by_id["lg8"].set("value", "每台双 25GbE 上联业务交换机，1GbE 带外独立；PostgreSQL×1 在 util-01，DS Master×1 在 util-02。")
+    by_id["lg8"].set("value", "每台双 25GbE 上联，1GbE 独立带外；PG×1 在 util-01；DS 控制服务各×1 在 util-02；SeaTunnel Master×1 在 gw-01。")
     by_id["legend"].find("mxGeometry").set("y", "990")
     by_id["legend"].find("mxGeometry").set("height", "115")
     ET.indent(diagram, space="    ")
@@ -282,15 +285,41 @@ def validate_diagrams(xml):
     for i in range(1, WORKER_COUNT + 1):
         assert software.find(f".//mxCell[@id='w{i}be']") is not None
     items = software.findall("mxGraphModel/root/mxCell")
-    assert sum(c.get("value") == "DS · Master（唯一）" and c.get("parent") == "ut2" for c in items) == 1
-    assert sum(c.get("value") == "PostgreSQL（单实例）" and c.get("parent") == "ut1" for c in items) == 1
-    assert sum(c.get("value", "").startswith("Doris · FE-") for c in items) == 3
-    assert all("Python" not in c.get("value", "") for c in items)
+    placements = {
+        "DS · Master": {"ut2"},
+        "DS · API Server": {"ut2"},
+        "DS · Alert Server": {"ut2"},
+        "SeaTunnel · Master": {"gw1"},
+        "SeaTunnel · Web": {"ut2"},
+        "PostgreSQL（单实例）": {"ut1"},
+        "OpenMetadata · 采集任务": {"ut2"},
+        "Doris · FE-": {"m1", "m2", "m3"},
+    }
+    worker_parents = {f"w{i}" for i in range(1, WORKER_COUNT + 1)}
+    for prefix in ("DS · 执行 Worker", "SeaTunnel · Zeta Worker", "HDFS · DataNode",
+                   "YARN · NodeManager", "Doris · BE-", "Tez · AM / Task"):
+        placements[prefix] = worker_parents
+    for prefix, expected_parents in placements.items():
+        matches = [c for c in items if c.get("value", "").startswith(prefix)]
+        assert len(matches) == len(expected_parents), f"wrong role count: {prefix}"
+        assert {c.get("parent") for c in matches} == expected_parents, f"wrong placement: {prefix}"
+    for cell in items:
+        label = cell.get("value", "")
+        assert not re.search(r"Python|Superset", label, re.I), f"excluded software label: {label}"
+        assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", label), f"IP in software page: {label}"
+        assert not re.search(r"\b\d+\s*(?:GiB|MiB|GB|TB|GbE)\b", label), f"hardware spec in software page: {label}"
+    web = next(c for c in items if c.get("value", "").startswith("SeaTunnel · Web"))
+    assert "dashed=1" in web.get("style", "") and "待验收" in web.get("value", "")
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
     hosts = [c for c in physical.findall(".//mxCell") if c.get("parent") in {"rackA", "rackB"}]
     assert len(hosts) == 14
-    assert sum(c.get("parent") == "rackA" for c in hosts) == 7
+    for rack in ("rackA", "rackB"):
+        assert sum(c.get("parent") == rack for c in hosts) == 7
+    name_pattern = r"ccec-(?:master|util|gw|worker|kafka)-\d{2}"
+    physical_names = {name for c in hosts for name in re.findall(name_pattern, c.get("value", ""))}
+    software_names = {name for c in items for name in re.findall(name_pattern, c.get("value", ""))}
+    assert len(physical_names) == 14 and physical_names == software_names, "host lists differ between pages"
 
 
 content = TARGET.read_text(encoding="utf-8")
@@ -300,4 +329,4 @@ new_content, n = re.subn(r'<diagram\b[^>]*\bid="soft-topo"[^>]*>.*?</diagram>', 
 assert n == 1, f"expect 1 soft-topo diagram, got {n}"
 validate_diagrams(new_content)
 TARGET.write_text(new_content, encoding="utf-8")
-print("updated physical/software pages: 14 hosts, 4 co-located BEs; software cells:", len(cells))
+print("updated pages: 14 hosts; DS Master/API/Alert x1; Zeta Master x1, workers x4; software cells:", len(cells))
