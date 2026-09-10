@@ -1,4 +1,4 @@
-"""生成14台新集群与单实例控制服务拓扑，SeaTunnel Web正式接入PostgreSQL。"""
+"""生成14台新集群拓扑，SeaTunnel由Ambari栈内管理，Web元库接PostgreSQL。"""
 import base64
 import io
 import pathlib
@@ -174,7 +174,7 @@ zone("boundaryZone", "服务边界与实施条件", 1650, 930, 510, 655, "#fff2c
 chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nFE 部署在 Master，BE 部署在 Worker", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
 chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
 chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
-chip("boundaryZeta", "boundaryZone", "SeaTunnel：Web×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nPostgreSQL 接入已打通（项目确认）\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
+chip("boundaryZeta", "boundaryZone", "SeaTunnel · Ambari 栈内管理\nWeb×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
 note("boundaryAcceptance", "boundaryZone", "新集群安装与验收（见清单 §8 / §13）：\n• 空环境安装、平台建库与首次备份\n• 已验证部署包、驱动与新环境配置一致\n• 计算 / 连接器 / 权限 / 恢复联合验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
 
 zone("biZone", "数据消费与互通", 40, 1440, 1500, 145, "#f5f5f5", "#666666", 100)
@@ -195,7 +195,7 @@ flow_descriptions = [
 ]
 for i, label in enumerate(flow_descriptions):
     note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1610 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "本图为新建集群部署目标。14 台公共服务：node_exporter · chrony · rsyslog；Ambari 仅管理已验证的栈内服务。\n编号线为主要逻辑链路；首次安装见清单 §8.2，资源与恢复见 §6 / §7 / §12，版本、授权、端口和验收见 §13。", 40, 1720, 2120, 58)
+note("commonNote", "1", "本图为新建集群部署目标。Ambari 栈内管理包含 SeaTunnel（Web / Master / Worker）；Kafka、PostgreSQL 等按域外方式管理。\n14 台公共服务：node_exporter · chrony · rsyslog。编号线为主要逻辑链路；首次安装见 §8.2，资源与恢复见 §6 / §7 / §12，验收见 §13。", 40, 1720, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
@@ -311,6 +311,8 @@ def validate_diagrams(xml):
     web = next(c for c in items if c.get("value", "").startswith("SeaTunnel · Web"))
     assert "dashed=1" not in web.get("style", ""), "Web is a planned deployed service, not a deferred component"
     assert "元库：PostgreSQL" in web.get("value", ""), "Web PostgreSQL metadata store missing"
+    boundary = next(c for c in items if c.get("id") == "boundaryZeta")
+    assert "SeaTunnel · Ambari 栈内管理" in boundary.get("value", ""), "SeaTunnel management scope missing"
     assert not any(re.search(r"待适配|适配待验收|迁移|缩容|退役", c.get("value", "")) for c in items), "stale deployment scenario"
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
