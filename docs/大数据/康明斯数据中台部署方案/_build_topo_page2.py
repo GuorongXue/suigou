@@ -309,7 +309,7 @@ def physical_page(existing):
         "util": ("32C/128G", "2×2TB NVMe 独立盘", "#fff2cc", "#d6b656"),
         "gw": ("32C/128G", "2×1TB SSD", "#dae8fc", "#6c8ebf"),
         "worker": ("32C/256G", "6×4TB SATA HDD JBOD", "#f8cecc", "#b85450"),
-        "doris": ("32C/256G · Doris BE 独立", "4×2TB NVMe 独立盘", "#ffe6cc", "#d79b00"),
+        "doris": ("32C/256G · Doris BE 独立", "2×2TB NVMe（查询缓存/临时数据）", "#ffe6cc", "#d79b00"),
         "kafka": ("16C/64G", "4×2TB SSD", "#e1d5e7", "#9673a6"),
     }
     for rack_id, names in racks.items():

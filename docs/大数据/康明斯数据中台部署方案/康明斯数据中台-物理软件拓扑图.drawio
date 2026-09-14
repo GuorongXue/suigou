@@ -804,10 +804,10 @@
             <mxCell id="rackA-host-5" parent="rackA" vertex="1" value="ccec-worker-02 ｜ 32C/256G ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 6×4TB SATA HDD JBOD" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;">
                 <mxGeometry x="15" y="309" width="630" height="55" as="geometry" />
             </mxCell>
-            <mxCell id="rackA-host-6" parent="rackA" vertex="1" value="ccec-doris-01 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 4×2TB NVMe 独立盘" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
+            <mxCell id="rackA-host-6" parent="rackA" vertex="1" value="ccec-doris-01 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 2×2TB NVMe（查询缓存/临时数据）" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
                 <mxGeometry x="15" y="375" width="630" height="55" as="geometry" />
             </mxCell>
-            <mxCell id="rackA-host-7" parent="rackA" vertex="1" value="ccec-doris-03 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 4×2TB NVMe 独立盘" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
+            <mxCell id="rackA-host-7" parent="rackA" vertex="1" value="ccec-doris-03 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 2×2TB NVMe（查询缓存/临时数据）" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
                 <mxGeometry x="15" y="441" width="630" height="55" as="geometry" />
             </mxCell>
             <mxCell id="rackA-host-8" parent="rackA" vertex="1" value="ccec-kafka-01 ｜ 16C/64G ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 4×2TB SSD" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;">
@@ -834,7 +834,7 @@
             <mxCell id="rackB-host-6" parent="rackB" vertex="1" value="ccec-worker-04 ｜ 32C/256G ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 6×4TB SATA HDD JBOD" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;">
                 <mxGeometry x="15" y="375" width="630" height="55" as="geometry" />
             </mxCell>
-            <mxCell id="rackB-host-7" parent="rackB" vertex="1" value="ccec-doris-02 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 4×2TB NVMe 独立盘" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
+            <mxCell id="rackB-host-7" parent="rackB" vertex="1" value="ccec-doris-02 ｜ 32C/256G · Doris BE 独立 ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 2×2TB NVMe（查询缓存/临时数据）" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;">
                 <mxGeometry x="15" y="441" width="630" height="55" as="geometry" />
             </mxCell>
             <mxCell id="rackB-host-8" parent="rackB" vertex="1" value="ccec-kafka-02 ｜ 16C/64G ｜ 2×25GbE&#10;系统 2×512GB SSD RAID1 ｜ 4×2TB SSD" style="fontFamily=Microsoft YaHei;rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;">
