@@ -171,9 +171,9 @@ ws3 = sheet_init(
 dev_hosts = [
     ("ccec-dev-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
     ("ccec-dev-02", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "HDP 核心集群", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
-    ("ccec-dev-03", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "作业客户端同机"),
-    ("ccec-dev-04", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "作业客户端同机"),
-    ("ccec-dev-05", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Hive SQL 经 Tez 执行"),
+    ("ccec-dev-03", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("ccec-dev-04", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("ccec-dev-05", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
     ("ccec-dev-06", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
     ("ccec-dev-07", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
 ]
