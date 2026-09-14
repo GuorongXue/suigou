@@ -17,7 +17,7 @@ FONT = "fontFamily=Microsoft YaHei;"
 WORKER_COUNT = 4
 DORIS_BE_COUNT = 3
 PAGE_WIDTH = 2240
-PAGE_HEIGHT = 1860
+PAGE_HEIGHT = 1700
 
 _cache = {}
 def data_uri(key):
@@ -97,8 +97,8 @@ for i, (label, logo) in enumerate(sources):
 zone("gwZone", "Gateway ×2 · 接入与提交服务（入口主备）", 380, 80, 790, 360, "#dae8fc", "#6c8ebf")
 host("gw1", "gwZone", "ccec-gw-01", 15, 48, 370, 295, "#6c8ebf")
 for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL网关）", "apache"),
-                                ("Hue（SQL工作台）", "apache"), ("Knox（REST网关）", "apache"),
-                                ("Hive · Metastore", "hive"), ("SeaTunnel · Master（唯一）", "seatunnel"),
+                                ("Knox（REST网关）", "apache"), ("Hive · Metastore", "hive"),
+                                ("SeaTunnel · Master（唯一）", "seatunnel"),
                                 ("PLC4X 采集（主）", "plc4x"), ("APISIX 网关-1", "apisix"),
                                 ("keepalived（入口主）", None), ("Spark Client（提交）", "spark")]):
     col, row = i % 2, i // 2
@@ -174,13 +174,6 @@ zone("dorisZone", "Doris 独立集群 · BE ×3（FE 位于 Master）", 1650, 89
 for i in range(DORIS_BE_COUNT):
     chip(f"dor{i+1}", "dorisZone", f"ccec-doris-0{i+1}\nDoris · BE-{i+1}", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
 
-zone("boundaryZone", "服务边界与实施条件", 1650, 1180, 510, 655, "#fff2cc", "#d6b656")
-chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×3\nFE 部署在 Master，BE 为独立集群主机", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
-chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
-chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
-chip("boundaryZeta", "boundaryZone", "SeaTunnel · Ambari 栈内管理\nWeb×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
-note("boundaryAcceptance", "boundaryZone", "部署与功能验证（清单第 10～11 章）\n• 组件安装、平台建库与首次备份\n• 配置下发、角色状态及重启检查\n• 采集 / 调度 / 查询 / 权限功能验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
-
 zone("biZone", "数据消费与互通", 40, 1340, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
 chip("bi2", "biZone", "数据服务 API\nAPISIX → API 后端 → 数据引擎", 395, 58, 345, 60, "#666666", "apisix", fill="#FFFFFF")
@@ -198,8 +191,8 @@ flow_descriptions = [
     "⑧ 管控面：调度、治理、指标与日志（虚线）",
 ]
 for i, label in enumerate(flow_descriptions):
-    note(f"flowLegend{i+1}", "1", label, 40 + (i // 4) * 535, 1510 + (i % 4) * 48, 525, 42)
-note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1730, 1560, 58)
+    note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1510 + (i // 4) * 48, 525, 42)
+note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1610, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
@@ -233,7 +226,6 @@ dev_hosts = [
         ("Hive · HiveServer2", "hive", False),
         ("Hive · Metastore", "hive", False),
         ("Kyuubi（SQL网关）", "apache", False),
-        ("Hue（SQL工作台）", "apache", False),
         ("DS · Master / API / Alert（各×1）", "dolphinscheduler", False),
         ("Spark / Flink 提交客户端", "spark", False),
         ("数据 API 后端（按需，单实例）", None, True),
@@ -380,14 +372,12 @@ def validate_diagrams(xml):
     assert not any("Doris" in c.get("value", "") for c in items if c.get("parent") in worker_parents), "worker still hosts Doris role in separated page"
     for cell in items:
         label = cell.get("value", "")
-        assert not re.search(r"Python|Superset|混部", label, re.I), f"excluded label: {label}"
+        assert not re.search(r"Python|Superset|混部|Hue", label, re.I), f"excluded label: {label}"
         assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", label), f"IP in software page: {label}"
         assert not re.search(r"\b\d+\s*(?:GiB|MiB|GB|TB|GbE)\b", label), f"hardware spec in software page: {label}"
     web = next(c for c in items if c.get("value", "").startswith("SeaTunnel · Web"))
     assert "dashed=1" not in web.get("style", ""), "Web is a planned deployed service, not a deferred component"
     assert "元库：PostgreSQL" in web.get("value", ""), "Web PostgreSQL metadata store missing"
-    boundary = next(c for c in items if c.get("id") == "boundaryZeta")
-    assert "SeaTunnel · Ambari 栈内管理" in boundary.get("value", ""), "SeaTunnel management scope missing"
     assert not any(re.search(r"待适配|适配待验收|迁移|缩容|退役|已打通|项目方确认|用户确认|§", c.get("value", "")) for c in items), "non-customer-facing label"
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
