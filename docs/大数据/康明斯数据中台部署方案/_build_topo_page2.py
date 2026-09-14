@@ -1,4 +1,4 @@
-"""生成14台新集群拓扑，SeaTunnel由Ambari栈内管理，Web元库接PostgreSQL。"""
+"""生成存算分离（17台，Doris BE 独立）两页与开发环境（6台/无HA）一页；存算一体两页为静态副本，不由本脚本改写。"""
 import base64
 import io
 import pathlib
@@ -15,8 +15,9 @@ TARGET = HERE / "康明斯数据中台-物理软件拓扑图.drawio"
 
 FONT = "fontFamily=Microsoft YaHei;"
 WORKER_COUNT = 4
+DORIS_BE_COUNT = 3
 PAGE_WIDTH = 2240
-PAGE_HEIGHT = 1810
+PAGE_HEIGHT = 1840
 
 _cache = {}
 def data_uri(key):
@@ -79,7 +80,7 @@ def edge(cid, src, dst, label, color, exit_xy, entry_xy, points=None, dashed=0, 
         f'exitX={ex};exitY={ey};exitDx=0;exitDy=0;entryX={nx};entryY={ny};entryDx=0;entryDy=0;" edge="1" parent="1" source="{src}" target="{dst}">'
         f'<mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
 
-cells.append(f'<mxCell id="title2" value="重庆康明斯数据中台 — 新建集群 · 软件部署拓扑图" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="2120" height="40" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="title2" value="重庆康明斯数据中台 — 新建集群 · 软件部署拓扑图（存算分离：Doris BE 独立主机）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="2120" height="40" as="geometry" /></mxCell>')
 
 zone("srcZone", "数据源", 40, 80, 240, 360, "#f5f5f5", "#666666", 100)
 sources = [
@@ -129,7 +130,7 @@ for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"),
     col, row = i % 2, i // 2
     chip(f"ut2c{i}", "ut2", lbl, 10 + col * 210, 36 + row * 48, 200, 40, "#d6b656", lg)
 
-zone("clusterA", "共享主机池 · Hadoop + Doris（逻辑服务分离，Worker 物理混部）", 40, 540, 1500, 830, "#f8cecc", "#b85450", 28)
+zone("clusterA", "存算主机组 · Hadoop Worker 与独立 Doris BE（存算分离）", 40, 540, 1500, 930, "#f8cecc", "#b85450", 28)
 note("quorum", "clusterA", "Master ×3  ·  HDFS / YARN 主控与 ZooKeeper、JournalNode、Doris FE", 25, 42, 1450, 30, 14)
 
 masters = [
@@ -149,7 +150,13 @@ for mi, (cid, name, comps) in enumerate(masters):
         col, row = i % 2, i // 2
         chip(f"{cid}c{i}", cid, lbl, 12 + col * 222, 42 + row * 55, 212, 44, "#d79b00" if lg == "doris" else "#82b366", lg)
 
-note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，Doris BE 每台一份；计算容器共享 YARN 配额", 25, 340, 1450, 30, 14)
+note("dorisTitle", "clusterA", "Doris BE ×3 · 独立主机与专用数据盘（存算分离）", 25, 340, 1450, 30, 14)
+for di in range(DORIS_BE_COUNT):
+    cid = f"dor{di+1}"
+    host(cid, "clusterA", f"ccec-doris-0{di+1}", 25 + di * 495, 380, 460, 100, "#d79b00")
+    chip(f"{cid}be", cid, f"Doris · BE-{di+1}（独立存储与计算）", 12, 40, 436, 46, "#d79b00", "doris", fill="#FFF2DC")
+
+note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，不部署 Doris BE；计算容器共享 YARN 配额", 25, 495, 1450, 30, 14)
 wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("Spark · Driver / Executor（YARN 容器）", "spark"),
           ("Flink · JM / TM（YARN 容器）", "flink"), ("Tez · AM / Task（YARN 容器）", "apache"),
@@ -157,13 +164,12 @@ wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("SeaTunnel · Zeta Worker", "seatunnel")]
 for wi in range(WORKER_COUNT):
     cid = f"w{wi+1}"
-    host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 385, 344, 330, "#b85450")
+    host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 540, 344, 300, "#b85450")
     for i, (lbl, lg) in enumerate(wcomps):
         chip(f"{cid}c{i}", cid, lbl, 12, 36 + i * 36, 320, 30, "#b85450", lg)
-    chip(f"{cid}be", cid, f"Doris · BE-{wi+1}（混部 / 独立存储）", 12, 290, 320, 28, "#d79b00", "doris", fill="#FFF2DC")
 
-chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris 三副本独立计账，不重复计入 HDFS。\n当前 4 个 DataNode 不启用 EC。Spark / Flink / Tez 容器位置随作业调度，图中表示可运行角色。",
-     25, 745, 1450, 60, "#b85450", "iceberg", fill="#FFF8F8")
+chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris BE 使用独立主机与专用盘，容量独立计账。\n当前 4 个 DataNode 不启用 EC。Spark / Flink / Tez 容器位置随作业调度，图中表示可运行角色。",
+     25, 855, 1450, 60, "#b85450", "iceberg", fill="#FFF8F8")
 
 zone("kafkaZone", "Kafka ×3 · 独立主机组（KRaft）", 1650, 540, 510, 330, "#e1d5e7", "#9673a6")
 for i in range(3):
@@ -171,13 +177,13 @@ for i in range(3):
 note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双进程仍属于一个硬件故障域", 18, 263, 474, 52)
 
 zone("boundaryZone", "服务边界与实施条件", 1650, 930, 510, 655, "#fff2cc", "#d6b656")
-chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×4\nFE 部署在 Master，BE 部署在 Worker", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
+chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×3\nFE 部署在 Master，BE 部署在独立主机", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
 chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
 chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
 chip("boundaryZeta", "boundaryZone", "SeaTunnel · Ambari 栈内管理\nWeb×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
 note("boundaryAcceptance", "boundaryZone", "部署与功能验证（清单第 10～11 章）\n• 组件安装、平台建库与首次备份\n• 配置下发、角色状态及重启检查\n• 采集 / 调度 / 查询 / 权限功能验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
 
-zone("biZone", "数据消费与互通", 40, 1440, 1500, 145, "#f5f5f5", "#666666", 100)
+zone("biZone", "数据消费与互通", 40, 1490, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
 chip("bi2", "biZone", "数据服务 API\nAPISIX → API 后端 → 数据引擎", 395, 58, 345, 60, "#666666", "apisix", fill="#FFFFFF")
 chip("bi3", "biZone", "AI / LLM 接口预留\n不计入本期计算资源", 765, 58, 345, 60, "#666666", fill="#FFFFFF", dashed=True)
@@ -188,34 +194,99 @@ flow_descriptions = [
     "② 事件与实时数据 → Kafka 缓冲",
     "③ Gateway / DS Worker 提交 → YARN / Zeta",
     "④ Flink / SeaTunnel 消费 Kafka 入湖/入仓",
-    "⑤ Doris FE 接 SQL，Worker BE 计算并返回结果",
+    "⑤ Doris FE 接 SQL，独立 BE 主机计算并返回结果",
     "⑥ 数据 API 后端调用 Doris / Kyuubi / HDFS",
     "⑦ Spark 作业与总部双向传输（清单 7.7）",
     "⑧ 管控面：调度、治理、指标与日志（虚线）",
 ]
 for i, label in enumerate(flow_descriptions):
-    note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1610 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1720, 2120, 58)
+    note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1660 + (i // 4) * 48, 525, 42)
+note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1765, 2120, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
 edge("f3", "gwZone", "clusterA", "③", "#333333", (0.25, 1), (0.35, 0))
-edge("f4", "kafkaZone", "clusterA", "④", "#9673a6", (0, 0.65), (1, 0.58), points=[(1595, 754.5), (1595, 1021.4)])
+edge("f4", "kafkaZone", "clusterA", "④", "#9673a6", (0, 0.65), (1, 0.58), points=[(1595, 754.5), (1595, 1079.4)])
 edge("f5", "clusterA", "bi1", "⑤", "#d79b00", (0.14, 1), (0.5, 0))
 edge("f6", "clusterA", "bi2", "⑥", "#b85450", (0.39, 1), (0.5, 0))
 edge("f7", "clusterA", "bi4", "⑦", "#0b5394", (0.88, 1), (0.5, 0), extra="startArrow=classic;startFill=1;")
 edge("f8", "utilZone", "clusterA", "⑧", "#b58b24", (0, 0.65), (0.77, 0), points=[(1210, 314), (1210, 515), (1195, 515)], dashed=1)
 
-page2 = ('<diagram id="soft-topo" name="软件部署拓扑图">'
+page2 = ('<diagram id="soft-topo" name="软件部署拓扑图-存算分离">'
          f'<mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="{PAGE_WIDTH}" pageHeight="{PAGE_HEIGHT}" math="0" shadow="0">'
          '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
+
+# ---------- 开发环境页（6 台 / 无 HA） ----------
+cells = []
+cells.append(f'<mxCell id="titleDev" value="重庆康明斯数据中台 — 开发环境部署拓扑图（6 台 / 无 HA / 功能开发与联调）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+
+dev_hosts = [
+    ("dev1", "ccec-dev-01 · 管理与元库", "#d6b656", [
+        ("Ambari Server + Metrics", "apache", False),
+        ("PostgreSQL（单实例，全部平台库）", "postgresql", False),
+        ("HDFS · NameNode（单点）", "hadoop", False),
+        ("YARN · ResourceManager（单点）", "hadoop", False),
+        ("ZooKeeper ×1", "apache", False),
+        ("Prometheus + Grafana（监控）", "prometheus", False),
+        ("PG 定时备份（本机目录）", "postgresql", False),
+    ]),
+    ("dev2", "ccec-dev-02 · 入口与调度", "#6c8ebf", [
+        ("Hive · HiveServer2", "hive", False),
+        ("Hive · Metastore", "hive", False),
+        ("Kyuubi（SQL网关）", "apache", False),
+        ("Hue（SQL工作台）", "apache", False),
+        ("DS · Master / API / Alert（各×1）", "dolphinscheduler", False),
+        ("Spark / Flink 提交客户端", "spark", False),
+        ("数据 API 后端（按需，单实例）", None, True),
+    ]),
+    ("dev3", "ccec-dev-03 · 治理与集成工具", "#d6b656", [
+        ("OpenMetadata · Server", "openmetadata", False),
+        ("OpenMetadata · 定时采集任务", "openmetadata", False),
+        ("OpenSearch（检索）", "opensearch", False),
+        ("SeaTunnel · Web\n元库：PostgreSQL", "seatunnel", False),
+        ("SeaTunnel · Master（Zeta 协调）", "seatunnel", False),
+        ("Ranger / KMS（按需启用）", "apache", True),
+    ]),
+    ("dev4", "ccec-dev-04 · 存算节点", "#b85450", [
+        ("HDFS · DataNode ×1（副本=1）", "hadoop", False),
+        ("YARN · NodeManager", "hadoop", False),
+        ("Spark / Flink / Tez（YARN 容器）", "spark", False),
+        ("DS · 执行 Worker / Client", "dolphinscheduler", False),
+        ("SeaTunnel · Zeta Worker", "seatunnel", False),
+    ]),
+    ("dev5", "ccec-dev-05 · Doris / Kafka", "#d79b00", [
+        ("Doris · FE ×1", "doris", False),
+        ("Doris · BE-1", "doris", False),
+        ("Kafka · Controller ×1（KRaft）", "kafka", False),
+        ("Kafka · Broker-1", "kafka", False),
+    ]),
+    ("dev6", "ccec-dev-06 · Doris / Kafka", "#d79b00", [
+        ("Doris · BE-2", "doris", False),
+        ("Kafka · Broker-2", "kafka", False),
+    ]),
+]
+for i, (cid, name, stroke, comps) in enumerate(dev_hosts):
+    col, row = i % 3, i // 3
+    host(cid, "1", name, 40 + col * 560, 90 + row * 420, 520, 380, stroke)
+    for j, (lbl, lg, dashed) in enumerate(comps):
+        chip(f"{cid}c{j}", cid, lbl, 15, 42 + j * 47, 490, 40, stroke, lg, dashed=dashed)
+
+note("devNote", "1", "开发环境边界（无 HA）：\n"
+     "• 主控、元库、调度与入口均为单实例，不配置 keepalived / VIP；故障影响对应功能，恢复依赖重启、重建与备份。\n"
+     "• HDFS 仅 1 个 DataNode（副本=1）；Doris 副本与 Kafka Topic 副本按实际节点数设置（≤2）。仅用于功能开发与联调，不承载生产数据、性能及容灾验证。\n"
+     "• SeaTunnel Web / Master 与 DS 控制服务各一份，元数据库统一使用 dev-01 PostgreSQL；数据流方向与生产软件部署拓扑一致。\n"
+     "• 主机规格按可分配资源另行确定，本图仅表示服务分配。", 40, 940, 1640, 130)
+
+page_dev = ('<diagram id="dev-topo" name="部署拓扑图-开发环境">'
+            '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1120" math="0" shadow="0">'
+            '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
 def physical_page(existing):
     diagram = ET.fromstring(existing)
     root = diagram.find("mxGraphModel/root")
     assert root is not None
     by_id = {cell.get("id"): cell for cell in root.findall("mxCell")}
-    by_id["title1"].set("value", "重庆康明斯数据中台 — 新建集群物理拓扑图（14 台裸机 / 双机柜 / Worker 与 Doris BE 混部）")
+    by_id["title1"].set("value", "重庆康明斯数据中台 — 新建集群物理拓扑图（17 台裸机 / 双机柜 / Doris BE 独立部署）")
     firewall = by_id["fw"].find("mxGeometry")
     assert firewall is not None
     for edge_id, source_id, entry_x, lane_y in (
@@ -239,19 +310,20 @@ def physical_page(existing):
         if cell.get("parent") in {"rackA", "rackB"}:
             root.remove(cell)
     racks = {
-        "rackA": ["master-01", "util-01", "gw-01", "worker-01", "worker-02", "kafka-01", "kafka-03"],
-        "rackB": ["master-02", "master-03", "util-02", "gw-02", "worker-03", "worker-04", "kafka-02"],
+        "rackA": ["master-01", "util-01", "gw-01", "worker-01", "worker-02", "doris-01", "doris-03", "kafka-01", "kafka-03"],
+        "rackB": ["master-02", "master-03", "util-02", "gw-02", "worker-03", "worker-04", "doris-02", "kafka-02"],
     }
     specs = {
         "master": ("32C/256G", "2×2TB NVMe RAID1", "#d5e8d4", "#82b366"),
         "util": ("32C/128G", "2×2TB NVMe 独立盘", "#fff2cc", "#d6b656"),
         "gw": ("32C/128G", "2×1TB SSD", "#dae8fc", "#6c8ebf"),
-        "worker": ("32C/256G · Doris BE 混部", "6×4TB SATA + 3×2TB NVMe（Doris 独占）", "#f8cecc", "#b85450"),
+        "worker": ("32C/256G", "6×4TB SATA HDD JBOD", "#f8cecc", "#b85450"),
+        "doris": ("32C/128G · Doris BE 独立", "3×2TB NVMe 独立盘", "#ffe6cc", "#d79b00"),
         "kafka": ("16C/64G", "4×2TB SSD", "#e1d5e7", "#9673a6"),
     }
     for rack_id, names in racks.items():
         by_id[rack_id].set("value", f"机柜 Rack-{rack_id[-1]}（{len(names)} 节点）")
-        by_id[rack_id].find("mxGeometry").set("height", "530")
+        by_id[rack_id].find("mxGeometry").set("height", str(45 + len(names) * 66 + 10))
         for i, name in enumerate(names):
             cpu, disk, fill, stroke = specs[name.rsplit("-", 1)[0]]
             label = f"ccec-{name} ｜ {cpu} ｜ 2×25GbE\n系统 2×512GB SSD RAID1 ｜ {disk}"
@@ -260,10 +332,10 @@ def physical_page(existing):
                 "style": f"{FONT}rounded=0;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={stroke};fontSize=12;",
             })
             ET.SubElement(cell, "mxGeometry", {"x": "15", "y": str(45 + i * 66), "width": "630", "height": "55", "as": "geometry"})
-    by_id["lg4"].set("value", "Worker ×4（含 Doris BE）")
-    by_id["lg6"].set("value", "Doris BE×4 · 与 Worker 共机")
+    by_id["lg4"].set("value", "Worker ×4（不含 Doris BE）")
+    by_id["lg6"].set("value", "Doris BE×3 · 独立主机")
     by_id["lg8"].set("value", "每台双 25GbE 上联，1GbE 独立带外；PG×1 在 util-01；DS 控制服务各×1 在 util-02；SeaTunnel Master×1 在 gw-01。")
-    by_id["legend"].find("mxGeometry").set("y", "990")
+    by_id["legend"].find("mxGeometry").set("y", "1100")
     by_id["legend"].find("mxGeometry").set("height", "115")
     ET.indent(diagram, space="    ")
     return ET.tostring(diagram, encoding="unicode")
@@ -271,7 +343,10 @@ def physical_page(existing):
 
 def validate_diagrams(xml):
     tree = ET.fromstring(xml)
-    assert len(tree.findall("diagram")) == 2
+    names = [d.get("name") for d in tree.findall("diagram")]
+    assert len(names) == len(set(names)), "duplicate page name"
+    for required in ("物理拓扑图-存算分离", "软件部署拓扑图-存算分离", "部署拓扑图-开发环境"):
+        assert required in names, f"missing page: {required}"
     for diagram in tree.findall("diagram"):
         items = diagram.findall("mxGraphModel/root/mxCell")
         ids = {item.get("id") for item in items}
@@ -282,8 +357,6 @@ def validate_diagrams(xml):
                 assert not ref or ref in ids, f"missing {attr}: {ref}"
     software = tree.find("diagram[@id='soft-topo']")
     assert software is not None
-    for i in range(1, WORKER_COUNT + 1):
-        assert software.find(f".//mxCell[@id='w{i}be']") is not None
     items = software.findall("mxGraphModel/root/mxCell")
     placements = {
         "DS · Master": {"ut2"},
@@ -294,18 +367,21 @@ def validate_diagrams(xml):
         "PostgreSQL（单实例）": {"ut1"},
         "OpenMetadata · 采集任务": {"ut2"},
         "Doris · FE-": {"m1", "m2", "m3"},
+        "Doris · BE-": {f"dor{i}" for i in range(1, DORIS_BE_COUNT + 1)},
     }
     worker_parents = {f"w{i}" for i in range(1, WORKER_COUNT + 1)}
     for prefix in ("DS · 执行 Worker", "SeaTunnel · Zeta Worker", "HDFS · DataNode",
-                   "YARN · NodeManager", "Doris · BE-", "Tez · AM / Task"):
+                   "YARN · NodeManager", "Tez · AM / Task"):
         placements[prefix] = worker_parents
     for prefix, expected_parents in placements.items():
         matches = [c for c in items if c.get("value", "").startswith(prefix)]
         assert len(matches) == len(expected_parents), f"wrong role count: {prefix}"
         assert {c.get("parent") for c in matches} == expected_parents, f"wrong placement: {prefix}"
+    be_hosts = {c.get("parent") for c in items if c.get("value", "").startswith("Doris · BE")}
+    assert be_hosts.isdisjoint(worker_parents), "worker still hosts Doris BE in separated page"
     for cell in items:
         label = cell.get("value", "")
-        assert not re.search(r"Python|Superset", label, re.I), f"excluded software label: {label}"
+        assert not re.search(r"Python|Superset|混部", label, re.I), f"excluded label: {label}"
         assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", label), f"IP in software page: {label}"
         assert not re.search(r"\b\d+\s*(?:GiB|MiB|GB|TB|GbE)\b", label), f"hardware spec in software page: {label}"
     web = next(c for c in items if c.get("value", "").startswith("SeaTunnel · Web"))
@@ -317,13 +393,25 @@ def validate_diagrams(xml):
     physical = tree.find("diagram[@id='phys-topo']")
     assert physical is not None
     hosts = [c for c in physical.findall(".//mxCell") if c.get("parent") in {"rackA", "rackB"}]
-    assert len(hosts) == 14
-    for rack in ("rackA", "rackB"):
-        assert sum(c.get("parent") == rack for c in hosts) == 7
-    name_pattern = r"ccec-(?:master|util|gw|worker|kafka)-\d{2}"
+    assert len(hosts) == 14 + DORIS_BE_COUNT
+    assert sum(c.get("parent") == "rackA" for c in hosts) == 9
+    assert sum(c.get("parent") == "rackB" for c in hosts) == 8
+    name_pattern = r"ccec-(?:master|util|gw|worker|doris|kafka)-\d{2}"
     physical_names = {name for c in hosts for name in re.findall(name_pattern, c.get("value", ""))}
     software_names = {name for c in items for name in re.findall(name_pattern, c.get("value", ""))}
-    assert len(physical_names) == 14 and physical_names == software_names, "host lists differ between pages"
+    assert len(physical_names) == 17 and physical_names == software_names, "host lists differ between pages"
+    dev = tree.find("diagram[@id='dev-topo']")
+    assert dev is not None
+    dev_items = dev.findall("mxGraphModel/root/mxCell")
+    dev_host_cells = [c for c in dev_items if c.get("value", "").startswith("ccec-dev-")]
+    assert len(dev_host_cells) == 6, "dev environment must stay at 6 hosts"
+    dev_counts = {"Doris · FE": 1, "Doris · BE-": 2, "Kafka · Broker-": 2, "Kafka · Controller": 1,
+                  "HDFS · NameNode": 1, "HDFS · DataNode": 1, "SeaTunnel · Master": 1, "SeaTunnel · Web": 1,
+                  "OpenMetadata · Server": 1, "OpenMetadata · 定时采集": 1, "PostgreSQL（单实例": 1}
+    for prefix, count in dev_counts.items():
+        assert sum(c.get("value", "").startswith(prefix) for c in dev_items) == count, f"dev role count: {prefix}"
+    dev_chips = [c for c in dev_items if c.get("parent", "").startswith("dev")]
+    assert not any(re.search(r"keepalived|VIP|（主）|（备）|JournalNode|ZKFC", c.get("value", "")) for c in dev_chips), "HA-only role in dev page"
 
 
 content = TARGET.read_text(encoding="utf-8")
@@ -331,6 +419,9 @@ new_content, p = re.subn(r'<diagram\b[^>]*\bid="phys-topo"[^>]*>.*?</diagram>', 
 assert p == 1, f"expect 1 phys-topo diagram, got {p}"
 new_content, n = re.subn(r'<diagram\b[^>]*\bid="soft-topo"[^>]*>.*?</diagram>', lambda _: page2, new_content, flags=re.S)
 assert n == 1, f"expect 1 soft-topo diagram, got {n}"
+new_content, k = re.subn(r'<diagram\b[^>]*\bid="dev-topo"[^>]*>.*?</diagram>', lambda _: page_dev, new_content, flags=re.S)
+if k == 0:
+    new_content = new_content.replace("</mxfile>", page_dev + "</mxfile>")
 validate_diagrams(new_content)
 TARGET.write_text(new_content, encoding="utf-8")
-print("updated pages: 14 hosts; DS Master/API/Alert x1; Zeta Master x1, workers x4; software cells:", len(cells))
+print("updated pages: separated 17 hosts (Doris BE x3 standalone, workers x4); dev 6 hosts no-HA; software cells:", len(cells))
