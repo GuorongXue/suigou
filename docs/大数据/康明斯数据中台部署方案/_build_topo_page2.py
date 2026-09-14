@@ -288,20 +288,20 @@ zone("devPhysHdp", "HDP 核心集群 ×3", 40, 170, 1680, 260, "#f8cecc", "#b854
 zone("devPhysEdge", "外围与平台服务 ×3", 40, 460, 1680, 260, "#fff2cc", "#d6b656", 30)
 
 dev_specs = [
-    ("devp1", "devPhysHdp", "ccec-dev-01 · 主控与存算", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#82b366"),
-    ("devp2", "devPhysHdp", "ccec-dev-02 · 存算与 Hive", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#b85450"),
-    ("devp3", "devPhysHdp", "ccec-dev-03 · 存算与入口", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#b85450"),
-    ("devp4", "devPhysEdge", "ccec-dev-04 · 平台服务", "16C / 64G", "2×1TB SSD（元库 / 治理 / 监控）", "#d6b656"),
-    ("devp5", "devPhysEdge", "ccec-dev-05 · Doris / Kafka", "16C / 64G", "2×1TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
-    ("devp6", "devPhysEdge", "ccec-dev-06 · 治理与 Doris / Kafka", "16C / 64G", "2×1TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
+    ("devp1", "devPhysHdp", "ccec-dev-01 · 主控与存算", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#82b366"),
+    ("devp2", "devPhysHdp", "ccec-dev-02 · 存算与 Hive", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#b85450"),
+    ("devp3", "devPhysHdp", "ccec-dev-03 · 存算与入口", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#b85450"),
+    ("devp4", "devPhysEdge", "ccec-dev-04 · 平台服务", "32C / 128G", "2×2TB SSD（元库 / 治理 / 监控）", "#d6b656"),
+    ("devp5", "devPhysEdge", "ccec-dev-05 · Doris / Kafka", "32C / 128G", "4×2TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
+    ("devp6", "devPhysEdge", "ccec-dev-06 · 治理与 Doris / Kafka", "32C / 128G", "4×2TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
 ]
 for i, (cid, parent, name, cpu, disk, stroke) in enumerate(dev_specs):
     chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 200GB ｜ 数据盘 {disk}", 30 + (i % 3) * 555, 70, 520, 130, stroke, fill="#FFFFFF")
 edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.3, 1), (0.5, 0))
 edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.7, 1), (0.97, 0), points=[(1770, 155), (1770, 445), (1670, 445)])
 
-note("devPhysNote", "1", "• 表中为功能开发与联调的建议最低配置，物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
-     "• 数据盘独立于系统盘挂载；dev-01～03 磁盘承载 HDFS（副本 2）、YARN 及组件临时目录，dev-05/06 将 Doris 数据与 Kafka 日志分盘。\n"
+note("devPhysNote", "1", "• 表中为功能开发与联调的建议配置（合计 192C / 768G / 数据盘原始约 68TB），物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
+     "• 数据盘独立于系统盘挂载；dev-01～03 磁盘承载 HDFS（副本 2，单机 16TB）、YARN 及组件临时目录，dev-05/06 将 Doris 数据与 Kafka 日志分盘。\n"
      "• 开发环境不做双机柜 / 双电源冗余要求；主机放置与故障域按可用资源确定，服务落位见开发环境软件部署拓扑页。", 40, 750, 1680, 110)
 
 page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
