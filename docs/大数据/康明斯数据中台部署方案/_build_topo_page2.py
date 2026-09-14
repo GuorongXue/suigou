@@ -208,69 +208,105 @@ page2 = ('<diagram id="soft-topo" name="软件部署拓扑图-存算分离">'
          f'<mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="{PAGE_WIDTH}" pageHeight="{PAGE_HEIGHT}" math="0" shadow="0">'
          '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
-# ---------- 开发环境页（6 台 / 无 HA） ----------
+# ---------- 开发环境（6 台 / 无 HA：3 台 HDP 核心集群 + 3 台外围服务） ----------
 cells = []
-cells.append(f'<mxCell id="titleDev" value="重庆康明斯数据中台 — 开发环境部署拓扑图（6 台 / 无 HA / 功能开发与联调）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="titleDev" value="重庆康明斯数据中台 — 开发环境软件部署拓扑图（6 台 / 无 HA：HDP 核心 ×3 + 外围服务 ×3）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+
+zone("devHdpZone", "HDP 核心集群 ×3 · Ambari 栈内（HDFS / YARN / Hive / SeaTunnel 引擎；Spark / Flink / Tez 以 YARN 容器运行）", 40, 80, 1680, 480, "#f8cecc", "#b85450", 24)
+zone("devEdgeZone", "外围与平台服务 ×3（元库、调度控制、治理、Doris / Kafka）", 40, 590, 1680, 480, "#fff2cc", "#d6b656", 30)
 
 dev_hosts = [
-    ("dev1", "ccec-dev-01 · 管理与元库", "#d6b656", [
+    ("dev1", "devHdpZone", "ccec-dev-01 · 主控与存算", "#82b366", [
         ("Ambari Server + Metrics", "apache", False),
-        ("PostgreSQL（单实例，全部平台库）", "postgresql", False),
+        ("ZooKeeper-1", "apache", False),
         ("HDFS · NameNode（单点）", "hadoop", False),
         ("YARN · ResourceManager（单点）", "hadoop", False),
-        ("ZooKeeper ×1", "apache", False),
+        ("HDFS · DataNode-1", "hadoop", False),
+        ("YARN · NodeManager-1", "hadoop", False),
+    ]),
+    ("dev2", "devHdpZone", "ccec-dev-02 · 存算与 Hive", "#b85450", [
+        ("ZooKeeper-2", "apache", False),
+        ("HDFS · DataNode-2", "hadoop", False),
+        ("YARN · NodeManager-2", "hadoop", False),
+        ("Hive · Metastore", "hive", False),
+        ("Hive · HiveServer2（Tez 执行）", "hive", False),
+        ("SeaTunnel · Zeta Worker-1", "seatunnel", False),
+        ("DS · 执行 Worker / Client", "dolphinscheduler", False),
+    ]),
+    ("dev3", "devHdpZone", "ccec-dev-03 · 存算与入口", "#b85450", [
+        ("ZooKeeper-3", "apache", False),
+        ("HDFS · DataNode-3", "hadoop", False),
+        ("YARN · NodeManager-3", "hadoop", False),
+        ("Kyuubi（SQL网关）", "apache", False),
+        ("SeaTunnel · Master", "seatunnel", False),
+        ("SeaTunnel · Zeta Worker-2", "seatunnel", False),
+        ("Spark / Flink 提交客户端", "spark", False),
+    ]),
+    ("dev4", "devEdgeZone", "ccec-dev-04 · 平台服务", "#d6b656", [
+        ("PostgreSQL（单实例，全部平台库）", "postgresql", False),
+        ("DS · Master / API / Alert（各×1）", "dolphinscheduler", False),
+        ("SeaTunnel · Web\n元库：PostgreSQL", "seatunnel", False),
         ("Prometheus + Grafana（监控）", "prometheus", False),
         ("PG 定时备份（本机目录）", "postgresql", False),
-    ]),
-    ("dev2", "ccec-dev-02 · 入口与调度", "#6c8ebf", [
-        ("Hive · HiveServer2", "hive", False),
-        ("Hive · Metastore", "hive", False),
-        ("Kyuubi（SQL网关）", "apache", False),
-        ("DS · Master / API / Alert（各×1）", "dolphinscheduler", False),
-        ("Spark / Flink 提交客户端", "spark", False),
         ("数据 API 后端（按需，单实例）", None, True),
     ]),
-    ("dev3", "ccec-dev-03 · 治理与集成工具", "#d6b656", [
-        ("OpenMetadata · Server", "openmetadata", False),
-        ("OpenMetadata · 定时采集任务", "openmetadata", False),
-        ("OpenSearch（检索）", "opensearch", False),
-        ("SeaTunnel · Web\n元库：PostgreSQL", "seatunnel", False),
-        ("SeaTunnel · Master（Zeta 协调）", "seatunnel", False),
-        ("Ranger / KMS（按需启用）", "apache", True),
-    ]),
-    ("dev4", "ccec-dev-04 · 存算节点", "#b85450", [
-        ("HDFS · DataNode ×1（副本=1）", "hadoop", False),
-        ("YARN · NodeManager", "hadoop", False),
-        ("Spark / Flink / Tez（YARN 容器）", "spark", False),
-        ("DS · 执行 Worker / Client", "dolphinscheduler", False),
-        ("SeaTunnel · Zeta Worker", "seatunnel", False),
-    ]),
-    ("dev5", "ccec-dev-05 · Doris / Kafka", "#d79b00", [
+    ("dev5", "devEdgeZone", "ccec-dev-05 · Doris / Kafka", "#d79b00", [
         ("Doris · FE ×1", "doris", False),
         ("Doris · BE-1", "doris", False),
         ("Kafka · Controller ×1（KRaft）", "kafka", False),
         ("Kafka · Broker-1", "kafka", False),
     ]),
-    ("dev6", "ccec-dev-06 · Doris / Kafka", "#d79b00", [
+    ("dev6", "devEdgeZone", "ccec-dev-06 · 治理与 Doris / Kafka", "#d79b00", [
+        ("OpenMetadata · Server", "openmetadata", False),
+        ("OpenMetadata · 定时采集任务", "openmetadata", False),
+        ("OpenSearch（检索）", "opensearch", False),
         ("Doris · BE-2", "doris", False),
         ("Kafka · Broker-2", "kafka", False),
     ]),
 ]
-for i, (cid, name, stroke, comps) in enumerate(dev_hosts):
-    col, row = i % 3, i // 3
-    host(cid, "1", name, 40 + col * 560, 90 + row * 420, 520, 380, stroke)
+for i, (cid, parent, name, stroke, comps) in enumerate(dev_hosts):
+    host(cid, parent, name, 30 + (i % 3) * 555, 55, 520, 400, stroke)
     for j, (lbl, lg, dashed) in enumerate(comps):
-        chip(f"{cid}c{j}", cid, lbl, 15, 42 + j * 47, 490, 40, stroke, lg, dashed=dashed)
+        chip(f"{cid}c{j}", cid, lbl, 15, 42 + j * 50, 490, 42, stroke, lg, dashed=dashed)
 
 note("devNote", "1", "开发环境边界（无 HA）：\n"
-     "• 主控、元库、调度与入口均为单实例，不配置 keepalived / VIP；故障影响对应功能，恢复依赖重启、重建与备份。\n"
-     "• HDFS 仅 1 个 DataNode（副本=1）；Doris 副本与 Kafka Topic 副本按实际节点数设置（≤2）。仅用于功能开发与联调，不承载生产数据、性能及容灾验证。\n"
-     "• SeaTunnel Web / Master 与 DS 控制服务各一份，元数据库统一使用 dev-01 PostgreSQL；数据流方向与生产软件部署拓扑一致。\n"
-     "• 主机规格按可分配资源另行确定，本图仅表示服务分配。", 40, 940, 1640, 130)
+     "• ZooKeeper ×3 提供协调多数派；NameNode、ResourceManager、Metastore、HiveServer2、Kyuubi、SeaTunnel Master 及 PostgreSQL 均为单实例，不配置 keepalived / VIP，故障恢复依赖重启、重建与备份。\n"
+     "• HDFS 共 3 个 DataNode，副本数按 2 配置；Doris FE×1 / BE×2、Kafka Controller×1 / Broker×2，副本按实际节点数设置（≤2）。\n"
+     "• DS 控制服务与 SeaTunnel Web 在 dev-04，元数据库统一使用 dev-04 PostgreSQL；Zeta Worker ×2 与 DS 执行 Worker 在核心节点。\n"
+     "• 仅用于功能开发与联调，不承载生产数据、性能及容灾验证；Ranger / Kerberos 等安全组件按需启用。数据流方向与生产软件部署拓扑一致。", 40, 1090, 1680, 130)
 
-page_dev = ('<diagram id="dev-topo" name="部署拓扑图-开发环境">'
-            '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1120" math="0" shadow="0">'
+page_dev = ('<diagram id="dev-topo" name="软件部署拓扑图-开发环境">'
+            '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1280" math="0" shadow="0">'
             '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
+
+# ---------- 开发环境物理拓扑页（建议配置） ----------
+cells = []
+cells.append(f'<mxCell id="titleDevPhys" value="重庆康明斯数据中台 — 开发环境物理拓扑图（6 台 / 建议配置，按可分配资源调整）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+chip("devNet", "1", "开发业务网络 · 独立 VLAN / 千兆及以上互联；地址、DNS 与防火墙由甲方分配，与生产网络隔离", 240, 80, 1280, 50, "#6c8ebf", fill="#EDF2FA")
+
+zone("devPhysHdp", "HDP 核心集群 ×3", 40, 170, 1680, 260, "#f8cecc", "#b85450", 24)
+zone("devPhysEdge", "外围与平台服务 ×3", 40, 460, 1680, 260, "#fff2cc", "#d6b656", 30)
+
+dev_specs = [
+    ("devp1", "devPhysHdp", "ccec-dev-01 · 主控与存算", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#82b366"),
+    ("devp2", "devPhysHdp", "ccec-dev-02 · 存算与 Hive", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#b85450"),
+    ("devp3", "devPhysHdp", "ccec-dev-03 · 存算与入口", "16C / 64G", "2×2TB（HDFS 数据与临时）", "#b85450"),
+    ("devp4", "devPhysEdge", "ccec-dev-04 · 平台服务", "16C / 64G", "2×1TB SSD（元库 / 治理 / 监控）", "#d6b656"),
+    ("devp5", "devPhysEdge", "ccec-dev-05 · Doris / Kafka", "16C / 64G", "2×1TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
+    ("devp6", "devPhysEdge", "ccec-dev-06 · 治理与 Doris / Kafka", "16C / 64G", "2×1TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
+]
+for i, (cid, parent, name, cpu, disk, stroke) in enumerate(dev_specs):
+    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 200GB ｜ 数据盘 {disk}", 30 + (i % 3) * 555, 70, 520, 130, stroke, fill="#FFFFFF")
+edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.3, 1), (0.5, 0))
+edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.7, 1), (0.97, 0), points=[(1770, 155), (1770, 445), (1670, 445)])
+
+note("devPhysNote", "1", "• 表中为功能开发与联调的建议最低配置，物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
+     "• 数据盘独立于系统盘挂载；dev-01～03 磁盘承载 HDFS（副本 2）、YARN 及组件临时目录，dev-05/06 将 Doris 数据与 Kafka 日志分盘。\n"
+     "• 开发环境不做双机柜 / 双电源冗余要求；主机放置与故障域按可用资源确定，服务落位见开发环境软件部署拓扑页。", 40, 750, 1680, 110)
+
+page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
+                 '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="920" math="0" shadow="0">'
+                 '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
 def physical_page(existing):
     diagram = ET.fromstring(existing)
@@ -336,7 +372,7 @@ def validate_diagrams(xml):
     tree = ET.fromstring(xml)
     names = [d.get("name") for d in tree.findall("diagram")]
     assert len(names) == len(set(names)), "duplicate page name"
-    for required in ("物理拓扑图-存算分离", "软件部署拓扑图-存算分离", "部署拓扑图-开发环境"):
+    for required in ("物理拓扑图-存算分离", "软件部署拓扑图-存算分离", "物理拓扑图-开发环境", "软件部署拓扑图-开发环境"):
         assert required in names, f"missing page: {required}"
     for diagram in tree.findall("diagram"):
         items = diagram.findall("mxGraphModel/root/mxCell")
@@ -394,13 +430,27 @@ def validate_diagrams(xml):
     dev_items = dev.findall("mxGraphModel/root/mxCell")
     dev_host_cells = [c for c in dev_items if c.get("value", "").startswith("ccec-dev-")]
     assert len(dev_host_cells) == 6, "dev environment must stay at 6 hosts"
-    dev_counts = {"Doris · FE": 1, "Doris · BE-": 2, "Kafka · Broker-": 2, "Kafka · Controller": 1,
-                  "HDFS · NameNode": 1, "HDFS · DataNode": 1, "SeaTunnel · Master": 1, "SeaTunnel · Web": 1,
+    hdp_hosts = [c for c in dev_host_cells if c.get("parent") == "devHdpZone"]
+    edge_hosts = [c for c in dev_host_cells if c.get("parent") == "devEdgeZone"]
+    assert len(hdp_hosts) == 3 and len(edge_hosts) == 3, "dev must split into 3 HDP + 3 peripheral hosts"
+    dev_counts = {"ZooKeeper-": 3, "HDFS · DataNode-": 3, "YARN · NodeManager-": 3,
+                  "HDFS · NameNode": 1, "YARN · ResourceManager": 1, "Ambari Server": 1,
+                  "Hive · Metastore": 1, "Hive · HiveServer2": 1, "Kyuubi": 1,
+                  "SeaTunnel · Master": 1, "SeaTunnel · Zeta Worker-": 2, "SeaTunnel · Web": 1,
+                  "DS · Master / API / Alert": 1, "DS · 执行 Worker": 1,
+                  "Doris · FE": 1, "Doris · BE-": 2, "Kafka · Broker-": 2, "Kafka · Controller": 1,
                   "OpenMetadata · Server": 1, "OpenMetadata · 定时采集": 1, "PostgreSQL（单实例": 1}
     for prefix, count in dev_counts.items():
         assert sum(c.get("value", "").startswith(prefix) for c in dev_items) == count, f"dev role count: {prefix}"
-    dev_chips = [c for c in dev_items if c.get("parent", "").startswith("dev")]
-    assert not any(re.search(r"keepalived|VIP|（主）|（备）|JournalNode|ZKFC", c.get("value", "")) for c in dev_chips), "HA-only role in dev page"
+    dev_chips = [c for c in dev_items if c.get("parent", "") in {f"dev{i}" for i in range(1, 7)}]
+    assert not any(re.search(r"keepalived|VIP|（主）|（备）|JournalNode|ZKFC|Hue", c.get("value", "")) for c in dev_chips), "HA-only or removed role in dev page"
+    dev_phys = tree.find("diagram[@id='dev-phys']")
+    assert dev_phys is not None
+    phys_items = dev_phys.findall("mxGraphModel/root/mxCell")
+    dev_name_pattern = r"ccec-dev-\d{2}"
+    phys_names = {n for c in phys_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
+    soft_names = {n for c in dev_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
+    assert len(phys_names) == 6 and phys_names == soft_names, "dev host lists differ between pages"
 
 
 content = TARGET.read_text(encoding="utf-8")
@@ -408,9 +458,10 @@ new_content, p = re.subn(r'<diagram\b[^>]*\bid="phys-topo"[^>]*>.*?</diagram>', 
 assert p == 1, f"expect 1 phys-topo diagram, got {p}"
 new_content, n = re.subn(r'<diagram\b[^>]*\bid="soft-topo"[^>]*>.*?</diagram>', lambda _: page2, new_content, flags=re.S)
 assert n == 1, f"expect 1 soft-topo diagram, got {n}"
-new_content, k = re.subn(r'<diagram\b[^>]*\bid="dev-topo"[^>]*>.*?</diagram>', lambda _: page_dev, new_content, flags=re.S)
-if k == 0:
-    new_content = new_content.replace("</mxfile>", page_dev + "</mxfile>")
+new_content, k = re.subn(r'<diagram\b[^>]*\bid="dev-phys"[^>]*>.*?</diagram>', lambda _: page_dev_phys, new_content, flags=re.S)
+new_content, m = re.subn(r'<diagram\b[^>]*\bid="dev-topo"[^>]*>.*?</diagram>', lambda _: (page_dev if k else page_dev_phys + page_dev), new_content, flags=re.S)
+if m == 0:
+    new_content = new_content.replace("</mxfile>", (("" if k else page_dev_phys) + page_dev) + "</mxfile>")
 validate_diagrams(new_content)
 TARGET.write_text(new_content, encoding="utf-8")
-print("updated pages: separated 17 hosts (Doris BE x3 standalone, workers x4); dev 6 hosts no-HA; software cells:", len(cells))
+print("updated pages: separated 17 hosts (Doris BE x3 standalone, workers x4); dev 6 hosts no-HA (3 HDP core + 3 peripheral, phys+soft pages)")
