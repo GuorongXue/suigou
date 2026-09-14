@@ -121,8 +121,8 @@ for i, (lbl, lg) in enumerate([("Ambari Server", "apache"), ("Ambari Metrics", "
     col, row = i % 2, i // 2
     chip(f"ut1c{i}", "ut1", lbl, 10 + col * 205, 36 + row * 48, 195, 40, "#d6b656", lg)
 host("ut2", "utilZone", "ccec-util-02 · 调度与治理", 455, 48, 430, 295, "#d6b656")
-for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"), ("DS · API Server（唯一）", "dolphinscheduler"),
-                                ("DS · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
+for i, (lbl, lg) in enumerate([("DolphinScheduler · Master（唯一）", "dolphinscheduler"), ("DolphinScheduler · API Server（唯一）", "dolphinscheduler"),
+                                ("DolphinScheduler · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
                                 ("OpenSearch（检索）", "opensearch"), ("Ranger（权限）", "apache"),
                                 ("Ranger KMS（密钥）", "apache"), ("异机备份目录（非从库）", None),
                                 ("SeaTunnel · Web（唯一）\n元库：PostgreSQL", "seatunnel"),
@@ -150,11 +150,11 @@ for mi, (cid, name, comps) in enumerate(masters):
         col, row = i % 2, i // 2
         chip(f"{cid}c{i}", cid, lbl, 12 + col * 222, 42 + row * 55, 212, 44, "#d79b00" if lg == "doris" else "#82b366", lg)
 
-note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，不部署 Doris BE；计算容器共享 YARN 配额", 25, 340, 1450, 30, 14)
+note("workerTitle", "clusterA", "Worker ×4  ·  DolphinScheduler / Zeta 执行服务各四份，不部署 Doris BE；计算容器共享 YARN 配额", 25, 340, 1450, 30, 14)
 wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("Spark · Driver / Executor（YARN 容器）", "spark"),
           ("Flink · JM / TM（YARN 容器）", "flink"), ("Tez · AM / Task（YARN 容器）", "apache"),
-          ("DS · 执行 Worker / Client", "dolphinscheduler"),
+          ("DolphinScheduler · 执行 Worker / Client", "dolphinscheduler"),
           ("SeaTunnel · Zeta Worker", "seatunnel")]
 for wi in range(WORKER_COUNT):
     cid = f"w{wi+1}"
@@ -240,25 +240,28 @@ dev_hosts = [
         ("ZooKeeper-2", "apache", False),
         ("HDFS · DataNode-1", "hadoop", False),
         ("YARN · NodeManager-1", "hadoop", False),
+        ("Doris · BE-1（存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-1", "seatunnel", False),
-        ("DS · 执行 Worker-1 / 作业客户端", "dolphinscheduler", False),
+        ("DolphinScheduler · 执行 Worker-1 / 作业客户端", "dolphinscheduler", False),
     ]),
     ("dev4", "devHdpZone", "ccec-dev-04 · 存算-2", "#b85450", 30, 570, [
         ("ZooKeeper-3", "apache", False),
         ("HDFS · DataNode-2", "hadoop", False),
         ("YARN · NodeManager-2", "hadoop", False),
+        ("Doris · BE-2（存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-2", "seatunnel", False),
-        ("DS · 执行 Worker-2 / 作业客户端", "dolphinscheduler", False),
+        ("DolphinScheduler · 执行 Worker-2 / 作业客户端", "dolphinscheduler", False),
     ]),
     ("dev5", "devHdpZone", "ccec-dev-05 · 存算-3", "#b85450", 585, 570, [
         ("HDFS · DataNode-3", "hadoop", False),
         ("YARN · NodeManager-3", "hadoop", False),
+        ("Doris · BE-3（存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-3", "seatunnel", False),
         ("作业客户端与 Python 环境", "spark", False),
     ]),
     ("dev6", "devEdgeZone", "ccec-dev-06 · 平台服务", "#d6b656", 30, 55, [
         ("PostgreSQL（单实例，全部平台库）", "postgresql", False),
-        ("DS · Master / API / Alert（各×1）", "dolphinscheduler", False),
+        ("DolphinScheduler · Master / API / Alert（各×1）", "dolphinscheduler", False),
         ("SeaTunnel · Web\n元库：PostgreSQL", "seatunnel", False),
         ("Ranger Admin / KMS（授权与密钥）", "apache", False),
         ("Prometheus + Grafana（监控）", "prometheus", False),
@@ -268,7 +271,6 @@ dev_hosts = [
     ]),
     ("dev7", "devEdgeZone", "ccec-dev-07 · 消息与分析治理", "#d79b00", 585, 55, [
         ("Doris · FE ×1", "doris", False),
-        ("Doris · BE-1（单副本）", "doris", False),
         ("Kafka · Controller ×1（KRaft）", "kafka", False),
         ("Kafka · Broker-1（单副本）", "kafka", False),
         ("OpenMetadata · Server", "openmetadata", False),
@@ -283,8 +285,8 @@ for cid, parent, name, stroke, hx, hy, comps in dev_hosts:
 
 note("devNote", "1", "开发环境边界（7 台 / 无 HA，功能覆盖与生产一致）：\n"
      "• ZooKeeper ×3 提供协调多数派；NameNode、ResourceManager、Metastore、HiveServer2、Kyuubi、Knox、APISIX、SeaTunnel Master、PostgreSQL、Doris FE、Kafka Controller 均为单实例，不配置 keepalived / VIP，故障恢复依赖重启、重建与备份；SecondaryNameNode 仅提供 NameNode 检查点，不自动接管。\n"
-     "• HDFS 共 3 个 DataNode，副本数按 2 配置；Doris BE×1、Kafka Broker×1 为单副本，仅验证功能，不提供数据冗余，内部主题与建表副本参数须显式按 1 配置。\n"
-     "• 安全授权（Ranger/KMS）、SQL/REST/API 入口（Kyuubi/Knox/APISIX）、采集（PLC4X 按需）、调度、治理、监控告警与历史服务与生产同构；DS 执行 Worker 所在节点安装同套提交客户端；PG 备份应另复制到异机目录。\n"
+     "• HDFS 共 3 个 DataNode，副本数按 2 配置；Doris BE ×3 与存算节点混部（dev-03～05），建表副本按需 1～3；Kafka Broker×1 为单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。\n"
+     "• 安全授权（Ranger/KMS）、SQL/REST/API 入口（Kyuubi/Knox/APISIX）、采集（PLC4X 按需）、调度、治理、监控告警与历史服务与生产同构；DolphinScheduler 执行 Worker 所在节点安装同套提交客户端；PG 备份应另复制到异机目录。\n"
      "• 仅用于功能开发与联调，不承载生产数据、性能及容灾验证；Kerberos 按需启用。数据流方向与生产软件部署拓扑一致。", 40, 1800, 1680, 150)
 
 page_dev = ('<diagram id="dev-topo" name="软件部署拓扑图-开发环境">'
@@ -302,19 +304,19 @@ zone("devPhysEdge", "外围与平台服务 ×2", 40, 595, 1680, 235, "#fff2cc", 
 dev_specs = [
     ("devp1", "devPhysHdp", "ccec-dev-01 · 主控与管理", "32C / 128G", "2×2TB SSD（元数据 / 历史 / 管理）", "#82b366", 30, 70),
     ("devp2", "devPhysHdp", "ccec-dev-02 · 接入网关", "32C / 128G", "2×1TB SSD（scratch / 缓冲 / 日志）", "#6c8ebf", 585, 70),
-    ("devp3", "devPhysHdp", "ccec-dev-03 · 存算-1", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#b85450", 1140, 70),
-    ("devp4", "devPhysHdp", "ccec-dev-04 · 存算-2", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#b85450", 30, 220),
-    ("devp5", "devPhysHdp", "ccec-dev-05 · 存算-3", "32C / 128G", "4×4TB（HDFS 数据与临时）", "#b85450", 585, 220),
+    ("devp3", "devPhysHdp", "ccec-dev-03 · 存算-1", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 1140, 70),
+    ("devp4", "devPhysHdp", "ccec-dev-04 · 存算-2", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 30, 220),
+    ("devp5", "devPhysHdp", "ccec-dev-05 · 存算-3", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 585, 220),
     ("devp6", "devPhysEdge", "ccec-dev-06 · 平台服务", "32C / 128G", "2×2TB SSD（元库 / 监控 / 检查点 / 备份）", "#d6b656", 30, 70),
-    ("devp7", "devPhysEdge", "ccec-dev-07 · 消息与分析治理", "32C / 128G", "4×2TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00", 585, 70),
+    ("devp7", "devPhysEdge", "ccec-dev-07 · 消息与分析治理", "32C / 128G", "2×2TB SSD（Kafka 日志与检索索引分盘）", "#d79b00", 585, 70),
 ]
 for cid, parent, name, cpu, disk, stroke, px, py in dev_specs:
     chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 512GB ｜ 数据盘 {disk}", px, py, 520, 130, stroke, fill="#FFFFFF")
 edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.3, 1), (0.5, 0))
 edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.7, 1), (1, 0.5), points=[(1770, 155), (1770, 712.5)])
 
-note("devPhysNote", "1", "• 表中为功能开发与联调的建议配置（合计 224C / 896G / 数据盘原始约 66TB），物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
-     "• 数据盘独立于系统盘挂载；dev-03～05 磁盘承载 HDFS（副本 2，单机 16TB）、YARN 及组件临时目录；dev-01/02/06 为元数据、scratch、元库与监控盘；dev-07 将 Doris 数据与 Kafka 日志分盘。\n"
+note("devPhysNote", "1", "• 表中为功能开发与联调的建议配置（合计 224C / 896G / 数据盘原始约 62TB），物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
+     "• 数据盘独立于系统盘挂载；dev-03～05 磁盘承载 HDFS（副本 2）、Doris BE 数据、YARN 及组件临时目录；dev-01/02/06 为元数据、scratch、元库与监控盘；dev-07 将 Kafka 日志与 OpenSearch 索引分盘。\n"
      "• 开发环境不做双机柜 / 双电源冗余要求；主机放置与故障域按可用资源确定，服务落位见开发环境软件部署拓扑页。", 40, 860, 1680, 110)
 
 page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
@@ -399,9 +401,9 @@ def validate_diagrams(xml):
     assert software is not None
     items = software.findall("mxGraphModel/root/mxCell")
     placements = {
-        "DS · Master": {"ut2"},
-        "DS · API Server": {"ut2"},
-        "DS · Alert Server": {"ut2"},
+        "DolphinScheduler · Master": {"ut2"},
+        "DolphinScheduler · API Server": {"ut2"},
+        "DolphinScheduler · Alert Server": {"ut2"},
         "SeaTunnel · Master": {"gw1"},
         "SeaTunnel · Web": {"ut2"},
         "PostgreSQL（单实例）": {"ut1"},
@@ -409,7 +411,7 @@ def validate_diagrams(xml):
         "Doris · FE-": {"m1", "m2", "m3"},
     }
     worker_parents = {f"w{i}" for i in range(1, WORKER_COUNT + 1)}
-    for prefix in ("DS · 执行 Worker", "SeaTunnel · Zeta Worker", "HDFS · DataNode",
+    for prefix in ("DolphinScheduler · 执行 Worker", "SeaTunnel · Zeta Worker", "HDFS · DataNode",
                    "YARN · NodeManager", "Tez · AM / Task"):
         placements[prefix] = worker_parents
     for prefix, expected_parents in placements.items():
@@ -454,8 +456,8 @@ def validate_diagrams(xml):
                   "APISIX": 1, "PLC4X": 1, "数据 API 后端": 1,
                   "Spark · History": 1, "Flink · History": 1,
                   "SeaTunnel · Master": 1, "SeaTunnel · Zeta Worker-": 3, "SeaTunnel · Web": 1,
-                  "DS · Master / API / Alert": 1, "DS · 执行 Worker-": 2,
-                  "Doris · FE": 1, "Doris · BE-": 1, "Kafka · Broker-": 1, "Kafka · Controller": 1,
+                  "DolphinScheduler · Master / API / Alert": 1, "DolphinScheduler · 执行 Worker-": 2,
+                  "Doris · FE": 1, "Doris · BE-": 3, "Kafka · Broker-": 1, "Kafka · Controller": 1,
                   "OpenMetadata · Server": 1, "OpenMetadata · 定时采集": 1,
                   "PostgreSQL（单实例": 1, "Ranger Admin": 1, "Prometheus": 1,
                   "Alertmanager": 1, "OpenSearch": 1}
