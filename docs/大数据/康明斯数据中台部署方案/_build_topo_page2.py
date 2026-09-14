@@ -17,7 +17,7 @@ FONT = "fontFamily=Microsoft YaHei;"
 WORKER_COUNT = 4
 DORIS_BE_COUNT = 3
 PAGE_WIDTH = 2240
-PAGE_HEIGHT = 1840
+PAGE_HEIGHT = 1860
 
 _cache = {}
 def data_uri(key):
@@ -130,7 +130,7 @@ for i, (lbl, lg) in enumerate([("DS · Master（唯一）", "dolphinscheduler"),
     col, row = i % 2, i // 2
     chip(f"ut2c{i}", "ut2", lbl, 10 + col * 210, 36 + row * 48, 200, 40, "#d6b656", lg)
 
-zone("clusterA", "存算主机组 · Hadoop Worker 与独立 Doris BE（存算分离）", 40, 540, 1500, 930, "#f8cecc", "#b85450", 28)
+zone("clusterA", "Hadoop 存算主机组 · Worker ×4（存算分离，不部署 Doris BE）", 40, 540, 1500, 780, "#f8cecc", "#b85450", 28)
 note("quorum", "clusterA", "Master ×3  ·  HDFS / YARN 主控与 ZooKeeper、JournalNode、Doris FE", 25, 42, 1450, 30, 14)
 
 masters = [
@@ -150,13 +150,7 @@ for mi, (cid, name, comps) in enumerate(masters):
         col, row = i % 2, i // 2
         chip(f"{cid}c{i}", cid, lbl, 12 + col * 222, 42 + row * 55, 212, 44, "#d79b00" if lg == "doris" else "#82b366", lg)
 
-note("dorisTitle", "clusterA", "Doris BE ×3 · 独立主机与专用数据盘（存算分离）", 25, 340, 1450, 30, 14)
-for di in range(DORIS_BE_COUNT):
-    cid = f"dor{di+1}"
-    host(cid, "clusterA", f"ccec-doris-0{di+1}", 25 + di * 495, 380, 460, 100, "#d79b00")
-    chip(f"{cid}be", cid, f"Doris · BE-{di+1}（独立存储与计算）", 12, 40, 436, 46, "#d79b00", "doris", fill="#FFF2DC")
-
-note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，不部署 Doris BE；计算容器共享 YARN 配额", 25, 495, 1450, 30, 14)
+note("workerTitle", "clusterA", "Worker ×4  ·  DS / Zeta 执行服务各四份，不部署 Doris BE；计算容器共享 YARN 配额", 25, 340, 1450, 30, 14)
 wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("Spark · Driver / Executor（YARN 容器）", "spark"),
           ("Flink · JM / TM（YARN 容器）", "flink"), ("Tez · AM / Task（YARN 容器）", "apache"),
@@ -164,26 +158,30 @@ wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("SeaTunnel · Zeta Worker", "seatunnel")]
 for wi in range(WORKER_COUNT):
     cid = f"w{wi+1}"
-    host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 540, 344, 300, "#b85450")
+    host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 385, 344, 300, "#b85450")
     for i, (lbl, lg) in enumerate(wcomps):
         chip(f"{cid}c{i}", cid, lbl, 12, 36 + i * 36, 320, 30, "#b85450", lg)
 
-chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris BE 使用独立主机与专用盘，容量独立计账。\n当前 4 个 DataNode 不启用 EC。Spark / Flink / Tez 容器位置随作业调度，图中表示可运行角色。",
-     25, 855, 1450, 60, "#b85450", "iceberg", fill="#FFF8F8")
+chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共享存储预算；Doris BE 使用独立集群主机与专用盘，容量独立计账。\n当前 4 个 DataNode 不启用 EC。Spark / Flink / Tez 容器位置随作业调度，图中表示可运行角色。",
+     25, 700, 1450, 60, "#b85450", "iceberg", fill="#FFF8F8")
 
 zone("kafkaZone", "Kafka ×3 · 独立主机组（KRaft）", 1650, 540, 510, 330, "#e1d5e7", "#9673a6")
 for i in range(3):
     chip(f"k{i+1}", "kafkaZone", f"ccec-kafka-0{i+1}\nController + Broker（独立进程，同机）", 18, 52 + i * 70, 474, 58, "#9673a6", "kafka", fill="#FFFFFF")
 note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双进程仍属于一个硬件故障域", 18, 263, 474, 52)
 
-zone("boundaryZone", "服务边界与实施条件", 1650, 930, 510, 655, "#fff2cc", "#d6b656")
-chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×3\nFE 部署在 Master，BE 部署在独立主机", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
+zone("dorisZone", "Doris 独立集群 · BE ×3（FE 位于 Master）", 1650, 890, 510, 270, "#ffe6cc", "#d79b00")
+for i in range(DORIS_BE_COUNT):
+    chip(f"dor{i+1}", "dorisZone", f"ccec-doris-0{i+1}\nDoris · BE-{i+1}（独立存储与计算）", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
+
+zone("boundaryZone", "服务边界与实施条件", 1650, 1180, 510, 655, "#fff2cc", "#d6b656")
+chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×3\nFE 部署在 Master，BE 为独立集群主机", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
 chip("boundaryPg", "boundaryZone", "PostgreSQL：单实例\nutil-01 定时备份 → util-02 文件目录\n故障需人工恢复，无数据库主从 / VIP", 18, 140, 474, 94, "#6c8ebf", "postgresql", fill="#FFFFFF")
 chip("boundaryDs", "boundaryZone", "DolphinScheduler：Master / API / Alert 各×1\n全部在 util-02；故障分别影响编排 / 操作 / 通知\n控制服务单实例，执行 Worker×4", 18, 252, 474, 92, "#d6b656", "dolphinscheduler", fill="#FFFFFF")
 chip("boundaryZeta", "boundaryZone", "SeaTunnel · Ambari 栈内管理\nWeb×1 + Master×1 + Worker×4\nWeb 在 util-02，Master 在 gw-01\nMaster 故障需恢复，网关 VIP 不提供接管", 18, 362, 474, 100, "#6c8ebf", "seatunnel", fill="#FFFFFF")
 note("boundaryAcceptance", "boundaryZone", "部署与功能验证（清单第 10～11 章）\n• 组件安装、平台建库与首次备份\n• 配置下发、角色状态及重启检查\n• 采集 / 调度 / 查询 / 权限功能验证\n虚线卡片表示预留；虚线连线表示管控。", 18, 482, 474, 138)
 
-zone("biZone", "数据消费与互通", 40, 1490, 1500, 145, "#f5f5f5", "#666666", 100)
+zone("biZone", "数据消费与互通", 40, 1340, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
 chip("bi2", "biZone", "数据服务 API\nAPISIX → API 后端 → 数据引擎", 395, 58, 345, 60, "#666666", "apisix", fill="#FFFFFF")
 chip("bi3", "biZone", "AI / LLM 接口预留\n不计入本期计算资源", 765, 58, 345, 60, "#666666", fill="#FFFFFF", dashed=True)
@@ -194,23 +192,24 @@ flow_descriptions = [
     "② 事件与实时数据 → Kafka 缓冲",
     "③ Gateway / DS Worker 提交 → YARN / Zeta",
     "④ Flink / SeaTunnel 消费 Kafka 入湖/入仓",
-    "⑤ Doris FE 接 SQL，独立 BE 主机计算并返回结果",
+    "⑤ Doris FE 接 SQL，独立 BE 集群计算并返回结果",
     "⑥ 数据 API 后端调用 Doris / Kyuubi / HDFS",
     "⑦ Spark 作业与总部双向传输（清单 7.7）",
     "⑧ 管控面：调度、治理、指标与日志（虚线）",
 ]
 for i, label in enumerate(flow_descriptions):
-    note(f"flowLegend{i+1}", "1", label, 40 + (i % 4) * 535, 1660 + (i // 4) * 48, 525, 42)
-note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1765, 2120, 58)
+    note(f"flowLegend{i+1}", "1", label, 40 + (i // 4) * 535, 1510 + (i % 4) * 48, 525, 42)
+note("commonNote", "1", "服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。\n编号线表示主要逻辑链路。资源配置见清单第 6 章，监控备份见第 9 章，部署与验收见第 10～11 章，故障及扩展要求见附录 B。", 40, 1730, 1560, 58)
 
 edge("f1", "srcZone", "gwZone", "①", "#333333", (1, 0.5), (0, 0.5))
 edge("f2", "gwZone", "kafkaZone", "②", "#9673a6", (0.85, 1), (0.5, 0), points=[(1051.5, 482), (1905, 482)])
 edge("f3", "gwZone", "clusterA", "③", "#333333", (0.25, 1), (0.35, 0))
-edge("f4", "kafkaZone", "clusterA", "④", "#9673a6", (0, 0.65), (1, 0.58), points=[(1595, 754.5), (1595, 1079.4)])
+edge("f4", "kafkaZone", "clusterA", "④", "#9673a6", (0, 0.65), (1, 0.58), points=[(1595, 754.5), (1595, 992.4)])
 edge("f5", "clusterA", "bi1", "⑤", "#d79b00", (0.14, 1), (0.5, 0))
 edge("f6", "clusterA", "bi2", "⑥", "#b85450", (0.39, 1), (0.5, 0))
 edge("f7", "clusterA", "bi4", "⑦", "#0b5394", (0.88, 1), (0.5, 0), extra="startArrow=classic;startFill=1;")
 edge("f8", "utilZone", "clusterA", "⑧", "#b58b24", (0, 0.65), (0.77, 0), points=[(1210, 314), (1210, 515), (1195, 515)], dashed=1)
+edge("f9", "dorisZone", "clusterA", "FE ↔ BE", "#d79b00", (0, 0.5), (1, 0.15), points=[(1615, 1025), (1615, 657)], extra="startArrow=classic;startFill=1;")
 
 page2 = ('<diagram id="soft-topo" name="软件部署拓扑图-存算分离">'
          f'<mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="{PAGE_WIDTH}" pageHeight="{PAGE_HEIGHT}" math="0" shadow="0">'
@@ -318,7 +317,7 @@ def physical_page(existing):
         "util": ("32C/128G", "2×2TB NVMe 独立盘", "#fff2cc", "#d6b656"),
         "gw": ("32C/128G", "2×1TB SSD", "#dae8fc", "#6c8ebf"),
         "worker": ("32C/256G", "6×4TB SATA HDD JBOD", "#f8cecc", "#b85450"),
-        "doris": ("32C/128G · Doris BE 独立", "3×2TB NVMe 独立盘", "#ffe6cc", "#d79b00"),
+        "doris": ("32C/256G · Doris BE 独立", "4×2TB NVMe 独立盘", "#ffe6cc", "#d79b00"),
         "kafka": ("16C/64G", "4×2TB SSD", "#e1d5e7", "#9673a6"),
     }
     for rack_id, names in racks.items():
@@ -367,7 +366,6 @@ def validate_diagrams(xml):
         "PostgreSQL（单实例）": {"ut1"},
         "OpenMetadata · 采集任务": {"ut2"},
         "Doris · FE-": {"m1", "m2", "m3"},
-        "Doris · BE-": {f"dor{i}" for i in range(1, DORIS_BE_COUNT + 1)},
     }
     worker_parents = {f"w{i}" for i in range(1, WORKER_COUNT + 1)}
     for prefix in ("DS · 执行 Worker", "SeaTunnel · Zeta Worker", "HDFS · DataNode",
@@ -377,8 +375,9 @@ def validate_diagrams(xml):
         matches = [c for c in items if c.get("value", "").startswith(prefix)]
         assert len(matches) == len(expected_parents), f"wrong role count: {prefix}"
         assert {c.get("parent") for c in matches} == expected_parents, f"wrong placement: {prefix}"
-    be_hosts = {c.get("parent") for c in items if c.get("value", "").startswith("Doris · BE")}
-    assert be_hosts.isdisjoint(worker_parents), "worker still hosts Doris BE in separated page"
+    be_chips = [c for c in items if "Doris · BE-" in c.get("value", "")]
+    assert len(be_chips) == DORIS_BE_COUNT and {c.get("parent") for c in be_chips} == {"dorisZone"}, "Doris BE must form a standalone cluster zone"
+    assert not any("Doris" in c.get("value", "") for c in items if c.get("parent") in worker_parents), "worker still hosts Doris role in separated page"
     for cell in items:
         label = cell.get("value", "")
         assert not re.search(r"Python|Superset|混部", label, re.I), f"excluded label: {label}"
