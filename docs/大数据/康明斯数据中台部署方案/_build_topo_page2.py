@@ -172,7 +172,7 @@ note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双�
 
 zone("dorisZone", "Doris 独立集群 · BE ×3（FE 位于 Master）", 1650, 890, 510, 270, "#ffe6cc", "#d79b00")
 for i in range(DORIS_BE_COUNT):
-    chip(f"dor{i+1}", "dorisZone", f"ccec-doris-0{i+1}\nDoris · BE-{i+1}（独立存储与计算）", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
+    chip(f"dor{i+1}", "dorisZone", f"ccec-doris-0{i+1}\nDoris · BE-{i+1}", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
 
 zone("boundaryZone", "服务边界与实施条件", 1650, 1180, 510, 655, "#fff2cc", "#d6b656")
 chip("boundaryDoris", "boundaryZone", "Doris：FE×3 + BE×3\nFE 部署在 Master，BE 为独立集群主机", 18, 52, 474, 70, "#d79b00", "doris", fill="#FFFFFF")
