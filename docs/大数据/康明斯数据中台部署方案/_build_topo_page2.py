@@ -296,7 +296,7 @@ dev_specs = [
     ("devp6", "devPhysEdge", "ccec-dev-06 · 治理与 Doris / Kafka", "32C / 128G", "4×2TB SSD（Doris 数据与 Kafka 日志分盘）", "#d79b00"),
 ]
 for i, (cid, parent, name, cpu, disk, stroke) in enumerate(dev_specs):
-    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 200GB ｜ 数据盘 {disk}", 30 + (i % 3) * 555, 70, 520, 130, stroke, fill="#FFFFFF")
+    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 512GB ｜ 数据盘 {disk}", 30 + (i % 3) * 555, 70, 520, 130, stroke, fill="#FFFFFF")
 edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.3, 1), (0.5, 0))
 edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.7, 1), (0.97, 0), points=[(1770, 155), (1770, 445), (1670, 445)])
 

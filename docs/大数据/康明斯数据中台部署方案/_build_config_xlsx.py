@@ -168,15 +168,15 @@ ws3 = sheet_init(
      "· 独立开发 VLAN，与生产网络隔离；地址、DNS 与防火墙由甲方分配。不承载生产数据、性能与容灾验证。"])
 
 dev_hosts = [
-    ("ccec-dev-01", "主控与存算（Ambari/ZK-1/NN/RM/DN-1/NM-1）", "HDP 核心集群", "32C", "128G", "200GB", "4×4TB（HDFS 数据与临时）", "NN/RM 单点"),
-    ("ccec-dev-02", "存算与 Hive（ZK-2/DN-2/NM-2/HMS/HS2/Zeta W-1/DS Worker）", "HDP 核心集群", "32C", "128G", "200GB", "4×4TB（HDFS 数据与临时）", "Hive SQL 经 Tez 执行"),
-    ("ccec-dev-03", "存算与入口（ZK-3/DN-3/NM-3/Kyuubi/ST Master/Zeta W-2/客户端）", "HDP 核心集群", "32C", "128G", "200GB", "4×4TB（HDFS 数据与临时）", "Spark/Flink 提交端"),
-    ("ccec-dev-04", "平台服务（PG/DS 控制/ST Web/监控/PG 备份）", "外围服务", "32C", "128G", "200GB", "2×2TB SSD（元库/治理/监控）", "全部平台库在本机 PG"),
-    ("ccec-dev-05", "Doris / Kafka（FE、BE-1、Controller、Broker-1）", "外围服务", "32C", "128G", "200GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Kafka Controller 单成员"),
-    ("ccec-dev-06", "治理与 Doris / Kafka（OM、OpenSearch、BE-2、Broker-2）", "外围服务", "32C", "128G", "200GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Doris/Kafka 副本 ≤2"),
+    ("ccec-dev-01", "主控与存算（Ambari/ZK-1/NN/RM/DN-1/NM-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "NN/RM 单点"),
+    ("ccec-dev-02", "存算与 Hive（ZK-2/DN-2/NM-2/HMS/HS2/Zeta W-1/DS Worker）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "Hive SQL 经 Tez 执行"),
+    ("ccec-dev-03", "存算与入口（ZK-3/DN-3/NM-3/Kyuubi/ST Master/Zeta W-2/客户端）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "Spark/Flink 提交端"),
+    ("ccec-dev-04", "平台服务（PG/DS 控制/ST Web/监控/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/治理/监控）", "全部平台库在本机 PG"),
+    ("ccec-dev-05", "Doris / Kafka（FE、BE-1、Controller、Broker-1）", "外围服务", "32C", "128G", "512GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Kafka Controller 单成员"),
+    ("ccec-dev-06", "治理与 Doris / Kafka（OM、OpenSearch、BE-2、Broker-2）", "外围服务", "32C", "128G", "512GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Doris/Kafka 副本 ≤2"),
 ]
 add_rows(ws3, dev_hosts)
-add_rows(ws3, [("合计", "6 台（HDP 核心×3 + 外围服务×3）", "—", "192C", "768G", "6×200GB",
+add_rows(ws3, [("合计", "6 台（HDP 核心×3 + 外围服务×3）", "—", "192C", "768G", "6×512GB",
                 "数据盘原始约 68TB", "建议配置，按可分配资源调整")], fill=TOTAL_FILL)
 finish(ws3)
 
