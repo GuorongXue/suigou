@@ -135,23 +135,24 @@ add_group(ws2, "独立部署组件")
 add_rows(ws2, [
     ("Apache Kafka", "4.2.1", "独立", "kafka-01～03（Controller/Broker 分进程）", "4.2 支持中（社区维护最近数个 minor，最新 4.3.1）", "endoflife.date"),
     ("PostgreSQL", "16.15", "独立", "util-01 单实例", "16 系支持至 2028-11-09", "endoflife.date"),
-    ("OpenMetadata", "2.0.x（Server/CLI 同版）", "独立", "util-02", "无正式 EOL 政策，按版本升级维护", "官方文档"),
-    ("OpenSearch", "3.3.x", "独立", "util-02", "3 系支持中（最新 3.8）；minor 按 OpenMetadata 兼容矩阵固定", "endoflife.date"),
-    ("Apache APISIX", "3.18.x", "独立", "gw-01/02（standalone 文件配置）", "3.18 为当前版本，支持中", "endoflife.date"),
-    ("PLC4X 采集程序", "PLC4X 0.13.x", "独立", "gw-01 主 / gw-02 冷备", "无正式 EOL 政策；程序版本单独登记", "Apache 社区"),
+    ("OpenMetadata", "2.0.1（Server/CLI 同版）", "独立", "util-02", "无正式 EOL 政策，按版本升级维护", "官方发布"),
+    ("OpenSearch", "3.3.2", "独立", "util-02", "3 系支持中（最新 3.8）；按 OpenMetadata 兼容矩阵核对", "endoflife.date"),
+    ("Apache APISIX", "3.18.0", "独立", "gw-01/02（standalone 文件配置）", "3.18 为当前版本，支持中", "endoflife.date"),
+    ("PLC4X 采集程序", "PLC4X 0.13.1", "独立", "gw-01 主 / gw-02 冷备", "无正式 EOL 政策；程序版本单独登记", "Apache 社区"),
     ("数据 API 后端", "按应用发布包", "独立", "gw-02", "按提供方发布与维护策略", "应用提供方"),
 ])
 add_group(ws2, "监控与运行环境")
 add_rows(ws2, [
-    ("Prometheus", "3.13.x LTS", "独立", "util-01", "LTS 支持至 2027-07-31（3.5 LTS 已于 2026-07-31 EOL）", "prometheus.io"),
+    ("Prometheus", "3.13.3（LTS）", "独立", "util-01", "LTS 支持至 2027-07-31（3.5 LTS 已于 2026-07-31 EOL）", "prometheus.io"),
 ])
 add_rows(ws2, [
-    ("Grafana", "12.4.x", "独立", "util-01", "⚠ 12.2/12.3 已 EOL；12 系仅 12.4 安全维护至 2027-05-24，部署须固定 12.4 或评估 13 系", "endoflife.date"),
+    ("Grafana", "12.4.10", "独立", "util-01", "⚠ 12.2/12.3 已 EOL；12 系仅 12.4 安全维护至 2027-05-24", "endoflife.date"),
 ], fill=WARN_FILL)
 add_rows(ws2, [
-    ("Alertmanager", "0.28.x", "独立", "util-01", "无 LTS 政策，社区滚动维护", "Prometheus 社区"),
-    ("node_exporter 等 Exporter", "node 1.9.x / kafka 1.9.x / postgres 0.18.x / blackbox 0.27.x", "独立", "对应主机", "社区滚动维护", "Prometheus 社区"),
-    ("keepalived", "2.3.x", "独立", "gw-01/02（仅网关 VIP）", "社区滚动维护", "keepalived.org"),
+    ("Alertmanager", "0.34.0", "独立", "util-01", "无 LTS 政策，社区滚动维护（当前最新）", "GitHub 发布"),
+    ("node_exporter 等 Exporter", "node_exporter 1.12.1 / kafka_exporter 1.10.0 / postgres_exporter 0.20.1 / blackbox_exporter 0.28.0 / JMX Agent 1.6.0", "独立", "对应主机", "社区滚动维护（均为当前最新正式版）", "GitHub 发布"),
+    ("keepalived", "2.4.3", "独立", "gw-01/02（仅网关 VIP）", "社区滚动维护（当前最新）", "GitHub 发布"),
+    ("PostgreSQL JDBC", "42.7.13", "运行依赖", "对应数据库客户端组件", "随驱动发布更新，按组件支持版本核对", "GitHub 发布"),
     ("JDK", "21（HiDataPlus 配套构建）", "运行环境", "全部主机", "21 为 LTS；Temurin 21 支持至 2029-12-31，实际以所选构建厂商为准", "endoflife.date"),
     ("Rocky Linux", "9.8 x86_64", "操作系统", "全部主机", "9 系安全维护至 2032-05-31（active support 至 2027-05-31）", "rockylinux 官方"),
 ])
