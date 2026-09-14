@@ -158,26 +158,28 @@ add_rows(ws2, [
 ])
 finish(ws2)
 
-# ---------- Sheet 3：开发环境 · 物理配置清单（6 台，建议配置） ----------
+# ---------- Sheet 3：开发环境 · 物理配置清单（7 台，建议配置） ----------
 ws3 = sheet_init(
     wb, "开发环境-物理配置清单",
     ["主机名", "角色", "分组", "CPU", "内存", "系统盘", "数据盘", "备注"],
-    [16, 30, 18, 12, 12, 16, 36, 34],
+    [16, 38, 18, 12, 12, 16, 36, 34],
     ["· 表中为功能开发与联调的建议配置，物理机或虚拟机均可；虚拟机需保证 x86-64-v2 指令集、磁盘独立挂载与稳定时钟。",
-     "· 无 HA：ZooKeeper×3 提供协调多数派，NameNode/RM/Metastore/HS2/Kyuubi/SeaTunnel Master/PostgreSQL 均单实例；HDFS 副本 2。",
-     "· 独立开发 VLAN，与生产网络隔离；地址、DNS 与防火墙由甲方分配。不承载生产数据、性能与容灾验证。"])
+     "· 无 HA：ZooKeeper×3 提供协调多数派；NN/RM/HMS/HS2/Kyuubi/Knox/APISIX/ST Master/PG/Doris FE/Kafka Controller 均单实例，SecondaryNameNode 仅做检查点不接管。",
+     "· HDFS 副本 2；Doris BE×1、Kafka Broker×1 为单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。",
+     "· 功能覆盖与生产一致（安全授权/SQL·REST·API 入口/采集/调度/治理/监控告警/历史服务）；独立开发 VLAN 与生产隔离，不承载生产数据、性能与容灾验证。"])
 
 dev_hosts = [
-    ("ccec-dev-01", "主控与存算（Ambari/ZK-1/NN/RM/DN-1/NM-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "NN/RM 单点"),
-    ("ccec-dev-02", "存算与 Hive（ZK-2/DN-2/NM-2/HMS/HS2/Zeta W-1/DS Worker）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "Hive SQL 经 Tez 执行"),
-    ("ccec-dev-03", "存算与入口（ZK-3/DN-3/NM-3/Kyuubi/ST Master/Zeta W-2/客户端）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "Spark/Flink 提交端"),
-    ("ccec-dev-04", "平台服务（PG/DS 控制/ST Web/监控/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/治理/监控）", "全部平台库在本机 PG"),
-    ("ccec-dev-05", "Doris / Kafka（FE、BE-1、Controller、Broker-1）", "外围服务", "32C", "128G", "512GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Kafka Controller 单成员"),
-    ("ccec-dev-06", "治理与 Doris / Kafka（OM、OpenSearch、BE-2、Broker-2）", "外围服务", "32C", "128G", "512GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Doris/Kafka 副本 ≤2"),
+    ("ccec-dev-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
+    ("ccec-dev-02", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "HDP 核心集群", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
+    ("ccec-dev-03", "存算-1（ZK-2/DN-1/NM-1/Zeta W-1/DS Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "作业客户端同机"),
+    ("ccec-dev-04", "存算-2（ZK-3/DN-2/NM-2/Zeta W-2/DS Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "作业客户端同机"),
+    ("ccec-dev-05", "存算-3（DN-3/NM-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS 数据与临时）", "Hive SQL 经 Tez 执行"),
+    ("ccec-dev-06", "平台服务（PG/DS 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
+    ("ccec-dev-07", "消息与分析治理（Doris FE+BE-1/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "4×2TB SSD（Doris 与 Kafka 分盘）", "Doris/Kafka 单副本"),
 ]
 add_rows(ws3, dev_hosts)
-add_rows(ws3, [("合计", "6 台（HDP 核心×3 + 外围服务×3）", "—", "192C", "768G", "6×512GB",
-                "数据盘原始约 68TB", "建议配置，按可分配资源调整")], fill=TOTAL_FILL)
+add_rows(ws3, [("合计", "7 台（HDP 核心×5 + 外围服务×2）", "—", "224C", "896G", "7×512GB",
+                "数据盘原始约 66TB", "建议配置，按可分配资源调整")], fill=TOTAL_FILL)
 finish(ws3)
 
 wb.save(TARGET)
