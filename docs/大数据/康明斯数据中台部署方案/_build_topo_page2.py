@@ -95,7 +95,7 @@ for i, (label, logo) in enumerate(sources):
     chip(f"src{i+1}", "srcZone", label, 15, 48 + i * 48, 210, 40, "#666666", logo)
 
 zone("gwZone", "Gateway ×2 · 接入与提交服务（入口主备）", 380, 80, 790, 360, "#dae8fc", "#6c8ebf")
-host("gw1", "gwZone", "ccec-gw-01", 15, 48, 370, 295, "#6c8ebf")
+host("gw1", "gwZone", "datalake-prod-gw-01", 15, 48, 370, 295, "#6c8ebf")
 for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL网关）", "apache"),
                                 ("Knox（REST网关）", "apache"), ("Hive · Metastore", "hive"),
                                 ("SeaTunnel · Master（唯一）", "seatunnel"),
@@ -103,7 +103,7 @@ for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL�
                                 ("keepalived（入口主）", None), ("Spark Client（提交）", "spark")]):
     col, row = i % 2, i // 2
     chip(f"gw1c{i}", "gw1", lbl, 10 + col * 180, 36 + row * 48, 170, 40, "#6c8ebf", lg)
-host("gw2", "gwZone", "ccec-gw-02", 405, 48, 370, 295, "#6c8ebf")
+host("gw2", "gwZone", "datalake-prod-gw-02", 405, 48, 370, 295, "#6c8ebf")
 for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL网关）", "apache"),
                                 ("Knox（REST网关）", "apache"), ("Hive · Metastore", "hive"),
                                 ("APISIX 网关-2", "apisix"),
@@ -113,14 +113,14 @@ for i, (lbl, lg) in enumerate([("Hive · HiveServer2", "hive"), ("Kyuubi（SQL�
     chip(f"gw2c{i}", "gw2", lbl, 10 + col * 180, 36 + row * 48, 170, 40, "#6c8ebf", lg)
 
 zone("utilZone", "Utility ×2 · 管理、调度、治理与监控", 1260, 80, 900, 360, "#fff2cc", "#d6b656")
-host("ut1", "utilZone", "ccec-util-01 · 元库与监控", 15, 48, 420, 295, "#d6b656")
+host("ut1", "utilZone", "datalake-prod-util-01 · 元库与监控", 15, 48, 420, 295, "#d6b656")
 for i, (lbl, lg) in enumerate([("Ambari Server", "apache"), ("Ambari Metrics", "apache"),
                                 ("Prometheus（监控）", "prometheus"), ("Grafana（大屏）", "grafana"),
                                 ("Alertmanager（告警）", "prometheus"), ("PostgreSQL（单实例）", "postgresql"),
                                 ("PG 定时备份 / 监控", "postgresql"), ("rsyslog（日志汇聚）", None)]):
     col, row = i % 2, i // 2
     chip(f"ut1c{i}", "ut1", lbl, 10 + col * 205, 36 + row * 48, 195, 40, "#d6b656", lg)
-host("ut2", "utilZone", "ccec-util-02 · 调度与治理", 455, 48, 430, 295, "#d6b656")
+host("ut2", "utilZone", "datalake-prod-util-02 · 调度与治理", 455, 48, 430, 295, "#d6b656")
 for i, (lbl, lg) in enumerate([("DolphinScheduler · Master（唯一）", "dolphinscheduler"), ("DolphinScheduler · API Server（唯一）", "dolphinscheduler"),
                                 ("DolphinScheduler · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
                                 ("OpenSearch（检索）", "opensearch"), ("Ranger（权限）", "apache"),
@@ -134,13 +134,13 @@ zone("clusterA", "Hadoop 存算主机组 · Worker ×4（存算分离，不部�
 note("quorum", "clusterA", "Master ×3  ·  HDFS / YARN 主控与 ZooKeeper、JournalNode、Doris FE", 25, 42, 1450, 30, 14)
 
 masters = [
-    ("m1", "ccec-master-01", [("HDFS · NameNode（主）", "hadoop"), ("YARN · ResourceMgr（备）", "hadoop"),
+    ("m1", "datalake-prod-master-01", [("HDFS · NameNode（主）", "hadoop"), ("YARN · ResourceMgr（备）", "hadoop"),
                               ("HDFS · ZKFC", "hadoop"), ("ZooKeeper-1", "apache"),
                               ("HDFS · JournalNode-1", "hadoop"), ("Doris · FE-1", "doris")]),
-    ("m2", "ccec-master-02", [("HDFS · NameNode（备）", "hadoop"), ("YARN · ResourceMgr（主）", "hadoop"),
+    ("m2", "datalake-prod-master-02", [("HDFS · NameNode（备）", "hadoop"), ("YARN · ResourceMgr（主）", "hadoop"),
                               ("HDFS · ZKFC", "hadoop"), ("ZooKeeper-2", "apache"),
                               ("HDFS · JournalNode-2", "hadoop"), ("Doris · FE-2", "doris")]),
-    ("m3", "ccec-master-03", [("ZooKeeper-3", "apache"), ("HDFS · JournalNode-3", "hadoop"),
+    ("m3", "datalake-prod-master-03", [("ZooKeeper-3", "apache"), ("HDFS · JournalNode-3", "hadoop"),
                               ("Doris · FE-3", "doris"), ("Spark · History", "spark"),
                               ("Flink · History", "flink"), ("YARN · Timeline", "hadoop")]),
 ]
@@ -158,7 +158,7 @@ wcomps = [("HDFS · DataNode", "hadoop"), ("YARN · NodeManager", "hadoop"),
           ("SeaTunnel · Zeta Worker", "seatunnel")]
 for wi in range(WORKER_COUNT):
     cid = f"w{wi+1}"
-    host(cid, "clusterA", f"ccec-worker-0{wi+1}", 25 + wi * 366, 385, 344, 300, "#b85450")
+    host(cid, "clusterA", f"datalake-prod-worker-0{wi+1}", 25 + wi * 366, 385, 344, 300, "#b85450")
     for i, (lbl, lg) in enumerate(wcomps):
         chip(f"{cid}c{i}", cid, lbl, 12, 36 + i * 36, 320, 30, "#b85450", lg)
 
@@ -167,12 +167,12 @@ chip("storeIce", "clusterA", "HDFS 三副本 · Iceberg 表与 media 文件共�
 
 zone("kafkaZone", "Kafka ×3 · 独立主机组（KRaft）", 1650, 540, 510, 330, "#e1d5e7", "#9673a6")
 for i in range(3):
-    chip(f"k{i+1}", "kafkaZone", f"ccec-kafka-0{i+1}\nController + Broker（独立进程，同机）", 18, 52 + i * 70, 474, 58, "#9673a6", "kafka", fill="#FFFFFF")
+    chip(f"k{i+1}", "kafkaZone", f"datalake-prod-kafka-0{i+1}\nController + Broker（独立进程，同机）", 18, 52 + i * 70, 474, 58, "#9673a6", "kafka", fill="#FFFFFF")
 note("kafkaNote", "kafkaZone", "JMX / kafka_exporter → Prometheus\n同机双进程仍属于一个硬件故障域", 18, 263, 474, 52)
 
 zone("dorisZone", "Doris 独立集群 · BE ×3（FE 位于 Master）", 1650, 890, 510, 270, "#ffe6cc", "#d79b00")
 for i in range(DORIS_BE_COUNT):
-    chip(f"dor{i+1}", "dorisZone", f"ccec-doris-0{i+1}\nDoris · BE-{i+1}", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
+    chip(f"dor{i+1}", "dorisZone", f"datalake-prod-doris-0{i+1}\nDoris · BE-{i+1}", 18, 52 + i * 70, 474, 58, "#d79b00", "doris", fill="#FFFFFF")
 
 zone("biZone", "数据消费与互通", 40, 1340, 1500, 145, "#f5f5f5", "#666666", 100)
 chip("bi1", "biZone", "Power BI / 报表看板", 25, 58, 345, 60, "#666666", "powerbi", fill="#FFFFFF")
@@ -217,7 +217,7 @@ zone("devHdpZone", "HDP 核心集群 ×4 · Ambari 栈内（主控与存算；Sp
 zone("devEdgeZone", "外围与平台服务 ×2（元库、调度控制、安全、监控告警、Doris / Kafka / 治理）", 40, 1785, 1680, 575, "#fff2cc", "#d6b656", 30)
 
 dev_hosts = [
-    ("devgw1", "devGwZone", "ccec-dev-gw-01 · 接入网关", "#6c8ebf", 30, 55, [
+    ("devgw1", "devGwZone", "datalake-dev-gw-01 · 接入网关", "#6c8ebf", 30, 55, [
         ("Hive · Metastore", "hive", False),
         ("Hive · HiveServer2（Tez 执行）", "hive", False),
         ("Kyuubi（SQL网关）", "apache", False),
@@ -228,7 +228,7 @@ dev_hosts = [
         ("PLC4X 采集程序（按需，测试点位）", "plc4x", True),
         ("数据 API 后端（按需，单实例）", None, True),
     ]),
-    ("devm1", "devHdpZone", "ccec-dev-master-01 · 主控与管理", "#82b366", 30, 55, [
+    ("devm1", "devHdpZone", "datalake-dev-master-01 · 主控与管理", "#82b366", 30, 55, [
         ("Ambari Server + Metrics", "apache", False),
         ("ZooKeeper-1", "apache", False),
         ("HDFS · NameNode（单点）", "hadoop", False),
@@ -237,7 +237,7 @@ dev_hosts = [
         ("Flink · History Server", "flink", False),
         ("YARN · Timeline Server", "hadoop", False),
     ]),
-    ("devw1", "devHdpZone", "ccec-dev-worker-01 · 存算-1", "#b85450", 585, 55, [
+    ("devw1", "devHdpZone", "datalake-dev-worker-01 · 存算-1", "#b85450", 585, 55, [
         ("ZooKeeper-2", "apache", False),
         ("HDFS · DataNode-1", "hadoop", False),
         ("YARN · NodeManager-1", "hadoop", False),
@@ -248,7 +248,7 @@ dev_hosts = [
         ("SeaTunnel · Zeta Worker-1", "seatunnel", False),
         ("DolphinScheduler · 执行 Worker-1 / 作业客户端", "dolphinscheduler", False),
     ]),
-    ("devw2", "devHdpZone", "ccec-dev-worker-02 · 存算-2", "#b85450", 1140, 55, [
+    ("devw2", "devHdpZone", "datalake-dev-worker-02 · 存算-2", "#b85450", 1140, 55, [
         ("ZooKeeper-3", "apache", False),
         ("HDFS · DataNode-2", "hadoop", False),
         ("YARN · NodeManager-2", "hadoop", False),
@@ -259,7 +259,7 @@ dev_hosts = [
         ("SeaTunnel · Zeta Worker-2", "seatunnel", False),
         ("DolphinScheduler · 执行 Worker-2 / 作业客户端", "dolphinscheduler", False),
     ]),
-    ("devw3", "devHdpZone", "ccec-dev-worker-03 · 存算-3", "#b85450", 30, 570, [
+    ("devw3", "devHdpZone", "datalake-dev-worker-03 · 存算-3", "#b85450", 30, 570, [
         ("HDFS · DataNode-3", "hadoop", False),
         ("YARN · NodeManager-3", "hadoop", False),
         ("Spark · Driver / Executor（YARN 容器）", "spark", False),
@@ -269,7 +269,7 @@ dev_hosts = [
         ("SeaTunnel · Zeta Worker-3", "seatunnel", False),
         ("作业客户端与 Python 环境", "spark", False),
     ]),
-    ("devu0", "devEdgeZone", "ccec-dev-util-00 · 平台服务", "#d6b656", 30, 55, [
+    ("devu0", "devEdgeZone", "datalake-dev-util-00 · 平台服务", "#d6b656", 30, 55, [
         ("PostgreSQL（单实例，全部平台库）", "postgresql", False),
         ("DolphinScheduler · Master / API / Alert（各×1）", "dolphinscheduler", False),
         ("SeaTunnel · Web\n元库：PostgreSQL", "seatunnel", False),
@@ -279,7 +279,7 @@ dev_hosts = [
         ("HDFS · SecondaryNameNode（检查点）", "hadoop", False),
         ("PG 定时备份 / rsyslog", "postgresql", False),
     ]),
-    ("devu1", "devEdgeZone", "ccec-dev-util-01 · 消息与分析治理", "#d79b00", 585, 55, [
+    ("devu1", "devEdgeZone", "datalake-dev-util-01 · 消息与分析治理", "#d79b00", 585, 55, [
         ("Doris · FE ×1", "doris", False),
         ("Kafka · Controller ×1（KRaft）", "kafka", False),
         ("Kafka · Broker-1（单副本）", "kafka", False),
@@ -313,13 +313,13 @@ zone("devPhysHdp", "HDP 核心集群 ×4", 40, 430, 1680, 395, "#f8cecc", "#b854
 zone("devPhysEdge", "外围与平台服务 ×2", 40, 855, 1680, 235, "#fff2cc", "#d6b656", 30)
 
 dev_specs = [
-    ("devpgw1", "devPhysGw", "ccec-dev-gw-01 · 接入网关", "32C / 128G", "2×1TB SSD（scratch / 缓冲 / 日志）", "#6c8ebf", 30, 70),
-    ("devpm1", "devPhysHdp", "ccec-dev-master-01 · 主控与管理", "32C / 128G", "2×2TB SSD（元数据 / 历史 / 管理）", "#82b366", 30, 70),
-    ("devpw1", "devPhysHdp", "ccec-dev-worker-01 · 存算-1", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 585, 70),
-    ("devpw2", "devPhysHdp", "ccec-dev-worker-02 · 存算-2", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 1140, 70),
-    ("devpw3", "devPhysHdp", "ccec-dev-worker-03 · 存算-3", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 30, 215),
-    ("devpu0", "devPhysEdge", "ccec-dev-util-00 · 平台服务", "32C / 128G", "2×2TB SSD（元库 / 监控 / 检查点 / 备份）", "#d6b656", 30, 70),
-    ("devpu1", "devPhysEdge", "ccec-dev-util-01 · 消息与分析治理", "32C / 128G", "2×2TB SSD（Kafka 日志与检索索引分盘）", "#d79b00", 585, 70),
+    ("devpgw1", "devPhysGw", "datalake-dev-gw-01 · 接入网关", "32C / 128G", "2×1TB SSD（scratch / 缓冲 / 日志）", "#6c8ebf", 30, 70),
+    ("devpm1", "devPhysHdp", "datalake-dev-master-01 · 主控与管理", "32C / 128G", "2×2TB SSD（元数据 / 历史 / 管理）", "#82b366", 30, 70),
+    ("devpw1", "devPhysHdp", "datalake-dev-worker-01 · 存算-1", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 585, 70),
+    ("devpw2", "devPhysHdp", "datalake-dev-worker-02 · 存算-2", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 1140, 70),
+    ("devpw3", "devPhysHdp", "datalake-dev-worker-03 · 存算-3", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 30, 215),
+    ("devpu0", "devPhysEdge", "datalake-dev-util-00 · 平台服务", "32C / 128G", "2×2TB SSD（元库 / 监控 / 检查点 / 备份）", "#d6b656", 30, 70),
+    ("devpu1", "devPhysEdge", "datalake-dev-util-01 · 消息与分析治理", "32C / 128G", "2×2TB SSD（Kafka 日志与检索索引分盘）", "#d79b00", 585, 70),
 ]
 for cid, parent, name, cpu, disk, stroke, px, py in dev_specs:
     chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 512GB ｜ 数据盘 {disk}", px, py, 520, 130, stroke, fill="#FFFFFF")
@@ -380,7 +380,7 @@ def physical_page(existing):
         by_id[rack_id].find("mxGeometry").set("height", str(45 + len(names) * 66 + 10))
         for i, name in enumerate(names):
             cpu, disk, fill, stroke = specs[name.rsplit("-", 1)[0]]
-            label = f"ccec-{name} ｜ {cpu} ｜ 2×25GbE\n系统 2×512GB SSD RAID1 ｜ {disk}"
+            label = f"datalake-prod-{name} ｜ {cpu} ｜ 2×25GbE\n系统 2×512GB SSD RAID1 ｜ {disk}"
             cell = ET.SubElement(root, "mxCell", {
                 "id": f"{rack_id}-host-{i+1}", "parent": rack_id, "vertex": "1", "value": label,
                 "style": f"{FONT}rounded=0;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={stroke};fontSize=12;",
@@ -448,7 +448,7 @@ def validate_diagrams(xml):
     assert len(hosts) == 14 + DORIS_BE_COUNT
     assert sum(c.get("parent") == "rackA" for c in hosts) == 9
     assert sum(c.get("parent") == "rackB" for c in hosts) == 8
-    name_pattern = r"ccec-(?:master|util|gw|worker|doris|kafka)-\d{2}"
+    name_pattern = r"datalake-prod-(?:master|util|gw|worker|doris|kafka)-\d{2}"
     physical_names = {name for c in hosts for name in re.findall(name_pattern, c.get("value", ""))}
     software_names = {name for c in items for name in re.findall(name_pattern, c.get("value", ""))}
     assert len(physical_names) == 17 and physical_names == software_names, "host lists differ between pages"
@@ -456,7 +456,7 @@ def validate_diagrams(xml):
     dev = tree.find("diagram[@id='dev-topo']")
     assert dev is not None
     dev_items = dev.findall("mxGraphModel/root/mxCell")
-    dev_host_cells = [c for c in dev_items if c.get("value", "").startswith("ccec-dev-")]
+    dev_host_cells = [c for c in dev_items if c.get("value", "").startswith("datalake-dev-")]
     assert len(dev_host_cells) == 7, "dev environment must stay at 7 hosts"
     gw_hosts = [c for c in dev_host_cells if c.get("parent") == "devGwZone"]
     hdp_hosts = [c for c in dev_host_cells if c.get("parent") == "devHdpZone"]
@@ -482,7 +482,7 @@ def validate_diagrams(xml):
     dev_phys = tree.find("diagram[@id='dev-phys']")
     assert dev_phys is not None
     phys_items = dev_phys.findall("mxGraphModel/root/mxCell")
-    dev_name_pattern = r"ccec-dev-(?:gw|master|worker|util)-\d{2}"
+    dev_name_pattern = r"datalake-dev-(?:gw|master|worker|util)-\d{2}"
     phys_names = {n for c in phys_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
     soft_names = {n for c in dev_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
     assert len(phys_names) == 7 and phys_names == soft_names, "dev host lists differ between pages"

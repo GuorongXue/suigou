@@ -76,22 +76,22 @@ ws1 = sheet_init(
      "· 网络设备：SW-DATA-01/02（48 口 25GbE、100G 上联、堆叠 LACP）×2，SW-MGMT-01（48 口 1GbE 带外）×1，边界防火墙主备 ×2。"])
 
 separated_hosts = (
-    [(f"ccec-master-0{i}", "管理节点（主控/仲裁/Doris FE）", rack, "2×16 核，共 32C", "256GB DDR5",
+    [(f"datalake-prod-master-0{i}", "管理节点（主控/仲裁/Doris FE）", rack, "2×16 核，共 32C", "256GB DDR5",
       "2×512GB SSD RAID1", "2×2TB NVMe，RAID1", "双 25GbE LACP",
       "NN/RM 主备、ZK/JN/FE 元数据") for i, rack in ((1, "Rack-A"), (2, "Rack-B"), (3, "Rack-B"))]
-    + [(f"ccec-util-0{i}", "平台服务（管理/调度/治理/监控）", rack, "2×16 核，共 32C", "128GB DDR5",
+    + [(f"datalake-prod-util-0{i}", "平台服务（管理/调度/治理/监控）", rack, "2×16 核，共 32C", "128GB DDR5",
         "2×512GB SSD RAID1", "2×2TB NVMe，独立盘", "双 25GbE LACP",
         "util-01 含 PG 单实例；util-02 含 DolphinScheduler 控制/治理") for i, rack in ((1, "Rack-A"), (2, "Rack-B"))]
-    + [(f"ccec-gw-0{i}", "接入网关（SQL/API/采集入口）", rack, "2×16 核，共 32C", "128GB DDR5",
+    + [(f"datalake-prod-gw-0{i}", "接入网关（SQL/API/采集入口）", rack, "2×16 核，共 32C", "128GB DDR5",
         "2×512GB SSD RAID1", "2×1TB SSD，独立盘", "双 25GbE LACP",
         "keepalived 仅管理入口 VIP") for i, rack in ((1, "Rack-A"), (2, "Rack-B"))]
-    + [(f"ccec-worker-0{i}", "数据计算（HDFS/YARN/DS/Zeta）", rack, "2×16 核，共 32C", "256GB DDR5",
+    + [(f"datalake-prod-worker-0{i}", "数据计算（HDFS/YARN/DS/Zeta）", rack, "2×16 核，共 32C", "256GB DDR5",
         "2×512GB SSD RAID1", "6×4TB SATA HDD JBOD", "双 25GbE LACP",
         "不部署 Doris BE") for i, rack in ((1, "Rack-A"), (2, "Rack-A"), (3, "Rack-B"), (4, "Rack-B"))]
-    + [(f"ccec-doris-0{i}", "Doris BE 独立集群", rack, "2×16 核，共 32C", "256GB DDR5",
+    + [(f"datalake-prod-doris-0{i}", "Doris BE 独立集群", rack, "2×16 核，共 32C", "256GB DDR5",
         "2×512GB SSD RAID1", "2×2TB NVMe（查询缓存/临时数据）", "双 25GbE LACP",
         "湖仓数据存 HDFS，BE 侧重计算与缓存") for i, rack in ((1, "Rack-A"), (2, "Rack-B"), (3, "Rack-A"))]
-    + [(f"ccec-kafka-0{i}", "消息队列（KRaft）", rack, "2×8 核，共 16C", "64GB DDR5",
+    + [(f"datalake-prod-kafka-0{i}", "消息队列（KRaft）", rack, "2×8 核，共 16C", "64GB DDR5",
         "2×512GB SSD RAID1", "4×2TB SATA SSD，独立盘", "双 25GbE LACP",
         "Controller 与 Broker 分进程、分盘") for i, rack in ((1, "Rack-A"), (2, "Rack-B"), (3, "Rack-A"))]
 )
@@ -169,13 +169,13 @@ ws3 = sheet_init(
      "· 功能覆盖与生产一致（安全授权/SQL·REST·API 入口/采集/调度/治理/监控告警/历史服务）；独立开发 VLAN 与生产隔离，不承载生产数据、性能与容灾验证。"])
 
 dev_hosts = [
-    ("ccec-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
-    ("ccec-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
-    ("ccec-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
-    ("ccec-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
+    ("datalake-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
+    ("datalake-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
+    ("datalake-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
+    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
 ]
 add_rows(ws3, dev_hosts)
 add_rows(ws3, [("合计", "7 台（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "224C", "896G", "7×512GB",
