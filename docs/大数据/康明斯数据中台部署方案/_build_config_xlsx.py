@@ -165,20 +165,20 @@ ws3 = sheet_init(
     [16, 38, 18, 12, 12, 16, 36, 34],
     ["· 表中为功能开发与联调的建议配置，物理机或虚拟机均可；虚拟机需保证 x86-64-v2 指令集、磁盘独立挂载与稳定时钟。",
      "· 无 HA：ZooKeeper×3 提供协调多数派；NN/RM/HMS/HS2/Kyuubi/Knox/APISIX/ST Master/PG/Doris FE/Kafka Controller 均单实例，SecondaryNameNode 仅做检查点不接管。",
-     "· HDFS 副本 2；Doris BE×3 与存算节点混部（dev-03～05），建表副本按需 1～3；Kafka Broker×1 单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。",
+     "· HDFS 副本 2；Doris BE×3 与存算节点混部（worker-01～03），建表副本按需 1～3；Kafka Broker×1 单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。",
      "· 功能覆盖与生产一致（安全授权/SQL·REST·API 入口/采集/调度/治理/监控告警/历史服务）；独立开发 VLAN 与生产隔离，不承载生产数据、性能与容灾验证。"])
 
 dev_hosts = [
-    ("ccec-dev-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
-    ("ccec-dev-02", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "HDP 核心集群", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
-    ("ccec-dev-03", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-04", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-05", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("ccec-dev-06", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
-    ("ccec-dev-07", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
+    ("ccec-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
+    ("ccec-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
+    ("ccec-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("ccec-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("ccec-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("ccec-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
+    ("ccec-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
 ]
 add_rows(ws3, dev_hosts)
-add_rows(ws3, [("合计", "7 台（HDP 核心×5 + 外围服务×2）", "—", "224C", "896G", "7×512GB",
+add_rows(ws3, [("合计", "7 台（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "224C", "896G", "7×512GB",
                 "数据盘原始约 62TB", "建议配置，按可分配资源调整")], fill=TOTAL_FILL)
 finish(ws3)
 
