@@ -303,36 +303,37 @@ page_dev = ('<diagram id="dev-topo" name="软件部署拓扑图-开发环境">'
             '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="2580" math="0" shadow="0">'
             '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
-# ---------- 开发环境物理拓扑页（建议配置） ----------
+# ---------- 开发环境物理拓扑页（单物理机虚拟化 / 7 台 VM） ----------
 cells = []
-cells.append(f'<mxCell id="titleDevPhys" value="重庆康明斯数据中台 — 开发环境物理拓扑图（7 台 / 建议配置，按可分配资源调整）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
-chip("devNet", "1", "开发业务网络 · 独立 VLAN / 建议 10GbE 及以上互联；地址、DNS 与防火墙由甲方分配，与生产网络隔离", 240, 80, 1280, 50, "#6c8ebf", fill="#EDF2FA")
+cells.append(f'<mxCell id="titleDevPhys" value="重庆康明斯数据中台 — 开发环境物理拓扑图（单物理机虚拟化 / 7 台 VM，按可分配资源调整）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+chip("devNet", "1", "开发业务网络 · 独立 VLAN；地址、DNS 与防火墙由甲方分配，与生产网络隔离", 240, 80, 1280, 50, "#6c8ebf", fill="#EDF2FA")
+chip("devHostBox", "1", "宿主机（物理）：2×至强铂金 8176（56C/112T）｜内存 1536G（64G×24）｜SSD 800G×9 RAID6≈5.6TB 可用｜HDD 1.8TB×6 RAID6≈7.2TB 可用｜虚拟化平台由甲方确定", 140, 150, 1480, 50, "#666666", fill="#F5F5F5")
 
-zone("devPhysGw", "接入网关 ×1", 40, 170, 1680, 230, "#dae8fc", "#6c8ebf", 24)
-zone("devPhysHdp", "HDP 核心集群 ×4", 40, 430, 1680, 395, "#f8cecc", "#b85450", 24)
-zone("devPhysEdge", "外围与平台服务 ×2", 40, 855, 1680, 235, "#fff2cc", "#d6b656", 30)
+zone("devPhysGw", "接入网关 VM ×1", 40, 230, 1680, 230, "#dae8fc", "#6c8ebf", 24)
+zone("devPhysHdp", "HDP 核心集群 VM ×4", 40, 490, 1680, 395, "#f8cecc", "#b85450", 24)
+zone("devPhysEdge", "外围与平台服务 VM ×2", 40, 915, 1680, 235, "#fff2cc", "#d6b656", 30)
 
 dev_specs = [
-    ("devpgw1", "devPhysGw", "datalake-dev-gw-01 · 接入网关", "32C / 128G", "2×1TB SSD（scratch / 缓冲 / 日志）", "#6c8ebf", 30, 70),
-    ("devpm1", "devPhysHdp", "datalake-dev-master-01 · 主控与管理", "32C / 128G", "2×2TB SSD（元数据 / 历史 / 管理）", "#82b366", 30, 70),
-    ("devpw1", "devPhysHdp", "datalake-dev-worker-01 · 存算-1", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 585, 70),
-    ("devpw2", "devPhysHdp", "datalake-dev-worker-02 · 存算-2", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 1140, 70),
-    ("devpw3", "devPhysHdp", "datalake-dev-worker-03 · 存算-3", "32C / 128G", "4×4TB（HDFS / Doris 数据与临时）", "#b85450", 30, 215),
-    ("devpu0", "devPhysEdge", "datalake-dev-util-00 · 平台服务", "32C / 128G", "2×2TB SSD（元库 / 监控 / 检查点 / 备份）", "#d6b656", 30, 70),
-    ("devpu1", "devPhysEdge", "datalake-dev-util-01 · 消息与分析治理", "32C / 128G", "2×2TB SSD（Kafka 日志与检索索引分盘）", "#d79b00", 585, 70),
+    ("devpgw1", "devPhysGw", "datalake-dev-gw-01 · 接入网关", "12 vCPU / 128G", "SSD 300G（scratch / 缓冲 / 日志）", "#6c8ebf", 30, 70),
+    ("devpm1", "devPhysHdp", "datalake-dev-master-01 · 主控与管理", "12 vCPU / 128G", "SSD 500G（元数据 / 历史 / 管理）", "#82b366", 30, 70),
+    ("devpw1", "devPhysHdp", "datalake-dev-worker-01 · 存算-1", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 585, 70),
+    ("devpw2", "devPhysHdp", "datalake-dev-worker-02 · 存算-2", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 1140, 70),
+    ("devpw3", "devPhysHdp", "datalake-dev-worker-03 · 存算-3", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 30, 215),
+    ("devpu0", "devPhysEdge", "datalake-dev-util-00 · 平台服务", "12 vCPU / 128G", "SSD 800G（元库 / 监控 / 检查点 / 备份暂存）", "#d6b656", 30, 70),
+    ("devpu1", "devPhysEdge", "datalake-dev-util-01 · 消息与分析治理", "12 vCPU / 128G", "SSD 800G（Kafka 日志与检索索引分目录）", "#d79b00", 585, 70),
 ]
 for cid, parent, name, cpu, disk, stroke, px, py in dev_specs:
-    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 512GB ｜ 数据盘 {disk}", px, py, 520, 130, stroke, fill="#FFFFFF")
+    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 200G（SSD 池）｜ 数据盘 {disk}", px, py, 520, 130, stroke, fill="#FFFFFF")
 edge("devpeGw", "devNet", "devPhysGw", "", "#8FA6BD", (0.5, 1), (0.5, 0))
-edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.7, 1), (1, 0.5), points=[(1745, 155), (1745, 627.5)])
-edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.8, 1), (1, 0.5), points=[(1775, 155), (1775, 972.5)])
+edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.7, 1), (1, 0.5), points=[(1745, 155), (1745, 687.5)])
+edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.8, 1), (1, 0.5), points=[(1775, 155), (1775, 1032.5)])
 
-note("devPhysNote", "1", "• 表中为功能开发与联调的建议配置（合计 224C / 896G / 数据盘原始约 62TB），物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
-     "• 数据盘独立于系统盘挂载；worker-01～03 磁盘承载 HDFS（副本 2）、Doris BE 数据、YARN 及组件临时目录；gw-01 / master-01 / util-00 为 scratch、元数据、元库与监控盘；util-01 将 Kafka 日志与检索索引分盘。\n"
-     "• 开发环境不做双机柜 / 双电源冗余要求；主机放置与故障域按可用资源确定，服务落位见开发环境软件部署拓扑页。", 40, 1120, 1680, 110)
+note("devPhysNote", "1", "• 全部 7 台 VM 部署在同一宿主机（合计 96 vCPU / 1088G，约 0.86:1 线程无超配，宿主预留约 448G）；VM 需保证 x86-64-v2 指令集与稳定时钟，尽量不跨 NUMA 节点。\n"
+     "• 存储按 SSD/HDD 两个 RAID6 池划分虚拟盘：Kafka 日志、PG、Doris BE、检索索引、YARN 临时落 SSD 池，HDFS DataNode 落 HDD 池；IO 争抢发生在阵列层，副本 2 不能提供磁盘级故障域隔离。HDFS 60% 水位下逻辑容量约 1.4TB，仅适功能样本。\n"
+     "• 单物理机为单故障域：整机断电/维护全环境停；PG 备份必须另复制到宿主机之外；服务落位见开发环境软件部署拓扑页。", 40, 1180, 1680, 110)
 
 page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
-                 '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1280" math="0" shadow="0">'
+                 '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1340" math="0" shadow="0">'
                  '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
 def physical_page(existing):

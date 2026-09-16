@@ -159,28 +159,29 @@ add_rows(ws2, [
 ])
 finish(ws2)
 
-# ---------- Sheet 3：开发环境 · 物理配置清单（7 台，建议配置） ----------
+# ---------- Sheet 3：开发环境 · 物理配置清单（单物理机虚拟化 / 7 台 VM） ----------
 ws3 = sheet_init(
     wb, "开发环境-物理配置清单",
     ["主机名", "角色", "分组", "CPU", "内存", "系统盘", "数据盘", "备注"],
-    [16, 38, 18, 12, 12, 16, 36, 34],
-    ["· 表中为功能开发与联调的建议配置，物理机或虚拟机均可；虚拟机需保证 x86-64-v2 指令集、磁盘独立挂载与稳定时钟。",
-     "· 无 HA：ZooKeeper×3 提供协调多数派；NN/RM/HMS/HS2/Kyuubi/Knox/APISIX/ST Master/PG/Doris FE/Kafka Controller 均单实例，SecondaryNameNode 仅做检查点不接管。",
-     "· HDFS 副本 2；Doris BE×3 与存算节点混部（worker-01～03），建表副本按需 1～3；Kafka Broker×1 单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。",
-     "· 功能覆盖与生产一致（安全授权/SQL·REST·API 入口/采集/调度/治理/监控告警/历史服务）；独立开发 VLAN 与生产隔离，不承载生产数据、性能与容灾验证。"])
+    [16, 38, 18, 14, 12, 16, 36, 34],
+    ["· 开发环境部署在甲方提供的单台物理机上（虚拟化平台由甲方确定）；VM 需 x86-64-v2 指令集与稳定时钟，尽量不跨 NUMA 节点。",
+     "· 存储为 SSD/HDD 两个 RAID6 池划分虚拟盘：Kafka 日志、PG、Doris BE、检索索引、YARN 临时目录落 SSD 池；HDFS DataNode 落 HDD 池；单盘独立挂载假设由阵列层替代，IO 争抢发生在阵列层。",
+     "· 无 HA，且单物理机为单故障域：整机断电/维护全环境停；ZooKeeper×3 多数派仅防进程级故障；PG 备份必须另复制到宿主机之外。",
+     "· HDFS 副本 2，DataNode 共 6TB 原始，60% 水位下逻辑容量约 1.4TB，仅适功能样本；不承载生产数据、性能与容灾验证。"])
 
 dev_hosts = [
-    ("datalake-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "32C", "128G", "512GB", "2×1TB SSD（scratch/缓冲/日志）", "全部入口单实例"),
-    ("datalake-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "32C", "128G", "512GB", "2×2TB SSD（元数据/历史/管理）", "NN/RM 单点"),
-    ("datalake-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
-    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/Elasticsearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
+    ("宿主机（物理）", "承载下列全部 7 台 VM", "虚拟化宿主", "2×至强铂金 8176（56C/112T）", "1536G（64G×24）", "—", "SSD 800G×9 RAID6≈5.6TB 可用；HDD 1.8TB×6 RAID6≈7.2TB 可用", "虚拟化平台由甲方确定；单故障域"),
+    ("datalake-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "12 vCPU", "128G", "200G（SSD 池）", "SSD 300G（scratch/缓冲/日志）", "全部入口单实例"),
+    ("datalake-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "12 vCPU", "128G", "200G（SSD 池）", "SSD 500G（元数据/历史/管理）", "NN/RM 单点"),
+    ("datalake-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
+    ("datalake-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "12 vCPU", "128G", "200G（SSD 池）", "SSD 800G（元库/监控/检查点/备份暂存）", "全部平台库在本机 PG；备份另落宿主机外"),
+    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/Elasticsearch 或 OpenSearch）", "外围服务", "12 vCPU", "128G", "200G（SSD 池）", "SSD 800G（Kafka 日志与检索索引分目录）", "Kafka 单副本"),
 ]
 add_rows(ws3, dev_hosts)
-add_rows(ws3, [("合计", "7 台（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "224C", "896G", "7×512GB",
-                "数据盘原始约 62TB", "建议配置，按可分配资源调整")], fill=TOTAL_FILL)
+add_rows(ws3, [("合计（VM）", "7 台 VM（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "96 vCPU（约 0.86:1 线程，无超配）", "1088G（宿主预留约 448G）", "7×200G", "SSD 共用约 5.0TB（余 0.6TB）；HDD 共用 6TB（余 1.2TB）",
+                "建议配置，按实际可分配资源调整")], fill=TOTAL_FILL)
 finish(ws3)
 
 wb.save(TARGET)
