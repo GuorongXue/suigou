@@ -136,7 +136,7 @@ add_rows(ws2, [
     ("Apache Kafka", "4.2.1", "独立", "kafka-01～03（Controller/Broker 分进程）", "4.2 支持中（社区维护最近数个 minor，最新 4.3.1）", "endoflife.date"),
     ("PostgreSQL", "16.15", "独立", "util-01 单实例", "16 系支持至 2028-11-09", "endoflife.date"),
     ("OpenMetadata", "2.0.1（Server/CLI 同版）", "独立", "util-02", "无正式 EOL 政策，按版本升级维护", "官方发布"),
-    ("OpenSearch", "3.3.2", "独立", "util-02", "3 系支持中（最新 3.8）；按 OpenMetadata 兼容矩阵核对", "endoflife.date"),
+    ("Elasticsearch", "9.3.0", "独立", "util-02", "9 系支持中；按 OpenMetadata 兼容矩阵核对", "endoflife.date"),
     ("Apache APISIX", "3.18.0", "独立", "gw-01/02（standalone 文件配置）", "3.18 为当前版本，支持中", "endoflife.date"),
     ("PLC4X 采集程序", "PLC4X 0.13.1", "独立", "gw-01 主 / gw-02 冷备", "无正式 EOL 政策；程序版本单独登记", "Apache 社区"),
     ("数据 API 后端", "按应用发布包", "独立", "gw-02", "按提供方发布与维护策略", "应用提供方"),
@@ -175,7 +175,7 @@ dev_hosts = [
     ("datalake-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
     ("datalake-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "32C", "128G", "512GB", "4×4TB（HDFS / Doris 数据与临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
     ("datalake-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（元库/监控/检查点/备份）", "全部平台库在本机 PG"),
-    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/OpenSearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
+    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/Elasticsearch）", "外围服务", "32C", "128G", "512GB", "2×2TB SSD（Kafka 日志与检索索引分盘）", "Kafka 单副本"),
 ]
 add_rows(ws3, dev_hosts)
 add_rows(ws3, [("合计", "7 台（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "224C", "896G", "7×512GB",

@@ -123,7 +123,7 @@ for i, (lbl, lg) in enumerate([("Ambari Server", "apache"), ("Ambari Metrics", "
 host("ut2", "utilZone", "datalake-prod-util-02 · 调度与治理", 455, 48, 430, 295, "#d6b656")
 for i, (lbl, lg) in enumerate([("DolphinScheduler · Master（唯一）", "dolphinscheduler"), ("DolphinScheduler · API Server（唯一）", "dolphinscheduler"),
                                 ("DolphinScheduler · Alert Server（唯一）", "dolphinscheduler"), ("OpenMetadata · Server", "openmetadata"),
-                                ("OpenSearch（检索）", "opensearch"), ("Ranger（权限）", "apache"),
+                                ("Elasticsearch（检索）", "elasticsearch"), ("Ranger（权限）", "apache"),
                                 ("Ranger KMS（密钥）", "apache"), ("异机备份目录（非从库）", None),
                                 ("SeaTunnel · Web（唯一）\n元库：PostgreSQL", "seatunnel"),
                                 ("OpenMetadata · 采集任务", "openmetadata")]):
@@ -285,7 +285,7 @@ dev_hosts = [
         ("Kafka · Broker-1（单副本）", "kafka", False),
         ("OpenMetadata · Server", "openmetadata", False),
         ("OpenMetadata · 定时采集任务", "openmetadata", False),
-        ("OpenSearch（检索）", "opensearch", False),
+        ("Elasticsearch（检索）", "elasticsearch", False),
     ]),
 ]
 for cid, parent, name, stroke, hx, hy, comps in dev_hosts:
@@ -328,7 +328,7 @@ edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.7, 1), (1, 0.5), poin
 edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.8, 1), (1, 0.5), points=[(1775, 155), (1775, 972.5)])
 
 note("devPhysNote", "1", "• 表中为功能开发与联调的建议配置（合计 224C / 896G / 数据盘原始约 62TB），物理机或虚拟机均可；虚拟机需保证 CPU 指令集（x86-64-v2）、磁盘独立挂载与稳定时钟。\n"
-     "• 数据盘独立于系统盘挂载；worker-01～03 磁盘承载 HDFS（副本 2）、Doris BE 数据、YARN 及组件临时目录；gw-01 / master-01 / util-00 为 scratch、元数据、元库与监控盘；util-01 将 Kafka 日志与 OpenSearch 索引分盘。\n"
+     "• 数据盘独立于系统盘挂载；worker-01～03 磁盘承载 HDFS（副本 2）、Doris BE 数据、YARN 及组件临时目录；gw-01 / master-01 / util-00 为 scratch、元数据、元库与监控盘；util-01 将 Kafka 日志与 Elasticsearch 索引分盘。\n"
      "• 开发环境不做双机柜 / 双电源冗余要求；主机放置与故障域按可用资源确定，服务落位见开发环境软件部署拓扑页。", 40, 1120, 1680, 110)
 
 page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
@@ -474,7 +474,7 @@ def validate_diagrams(xml):
                   "Doris · FE": 1, "Doris · BE-": 3, "Kafka · Broker-": 1, "Kafka · Controller": 1,
                   "OpenMetadata · Server": 1, "OpenMetadata · 定时采集": 1,
                   "PostgreSQL（单实例": 1, "Ranger Admin": 1, "Prometheus": 1,
-                  "Alertmanager": 1, "OpenSearch": 1}
+                  "Alertmanager": 1, "Elasticsearch": 1}
     for prefix, count in dev_counts.items():
         assert sum(c.get("value", "").startswith(prefix) for c in dev_items) == count, f"dev role count: {prefix}"
     dev_chips = [c for c in dev_items if c.get("parent", "") in {"devgw1", "devm1", "devw1", "devw2", "devw3", "devu0", "devu1"}]
