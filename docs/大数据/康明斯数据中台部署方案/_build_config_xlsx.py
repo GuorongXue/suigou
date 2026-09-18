@@ -2,6 +2,12 @@
 import pathlib
 import sys
 
+from _dev_resources import (
+    DEV_VMS, HDD_POOL_GB, HDD_UNALLOCATED_GB, HDFS_LOGICAL_TB,
+    HOST_CORES, HOST_MEMORY_GIB, HOST_OS_SSD_GB, HOST_THREADS, RESOURCE_DATE,
+    SSD_POOL_GB, SSD_UNALLOCATED_GB, TOTAL_MEMORY_GIB, TOTAL_VCPU,
+    UNASSIGNED_MEMORY_GIB, VM_DATA_SSD_GB, VM_HDD_GB, VM_SSD_GB, VM_SYSTEM_SSD_GB,
+)
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -159,30 +165,44 @@ add_rows(ws2, [
 ])
 finish(ws2)
 
-# ---------- Sheet 3：开发环境 · 物理配置清单（单物理机虚拟化 / 7 台 VM） ----------
+# ---------- Sheet 3：开发环境 · Hyper-V 独占宿主 / 8 台 VM ----------
 ws3 = sheet_init(
     wb, "开发环境-物理配置清单",
-    ["主机名", "角色", "分组", "CPU", "内存", "系统盘", "数据盘", "备注"],
-    [16, 38, 18, 14, 12, 16, 36, 34],
-    ["· 开发环境部署在甲方提供的单台物理机上（虚拟化平台由甲方确定）；VM 需 x86-64-v2 指令集与稳定时钟，尽量不跨 NUMA 节点。",
-     "· 存储为 SSD/HDD 两个 RAID6 池划分虚拟盘：Kafka 日志、PG、Doris BE、检索索引、YARN 临时目录落 SSD 池；HDFS DataNode 落 HDD 池；单盘独立挂载假设由阵列层替代，IO 争抢发生在阵列层。",
-     "· 无 HA，且单物理机为单故障域：整机断电/维护全环境停；ZooKeeper×3 多数派仅防进程级故障；PG 备份必须另复制到宿主机之外。",
-     "· HDFS 副本 2，DataNode 共 6TB 原始，60% 水位下逻辑容量约 1.4TB，仅适功能样本；不承载生产数据、性能与容灾验证。"])
-
-dev_hosts = [
-    ("宿主机（物理）", "承载下列全部 7 台 VM", "虚拟化宿主", "2×至强铂金 8176（56C/112T）", "1536G（64G×24）", "—", "SSD 800G×9 RAID6≈5.6TB 可用；HDD 1.8TB×6 RAID6≈7.2TB 可用", "虚拟化平台由甲方确定；单故障域"),
-    ("datalake-dev-gw-01", "接入网关（HMS/HS2/Kyuubi/Knox/APISIX/ST Master/提交客户端/PLC4X·数据API 按需）", "接入网关", "12 vCPU", "128G", "200G（SSD 池）", "SSD 300G（scratch/缓冲/日志）", "全部入口单实例"),
-    ("datalake-dev-master-01", "主控与管理（Ambari/ZK-1/NN/RM/Spark·Flink History/Timeline）", "HDP 核心集群", "12 vCPU", "128G", "200G（SSD 池）", "SSD 500G（元数据/历史/管理）", "NN/RM 单点"),
-    ("datalake-dev-worker-01", "存算-1（ZK-2/DN-1/NM-1/Doris BE-1/Zeta W-1/DolphinScheduler Worker-1）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-worker-02", "存算-2（ZK-3/DN-2/NM-2/Doris BE-2/Zeta W-2/DolphinScheduler Worker-2）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-worker-03", "存算-3（DN-3/NM-3/Doris BE-3/Zeta W-3/客户端与 Python 环境）", "HDP 核心集群", "16 vCPU", "192G", "200G（SSD 池）", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "Spark/Flink/Tez 经 YARN 容器运行"),
-    ("datalake-dev-util-00", "平台服务（PG/DolphinScheduler 控制/ST Web/Ranger·KMS/Prometheus·Grafana/Alertmanager/SNN/PG 备份）", "外围服务", "12 vCPU", "128G", "200G（SSD 池）", "SSD 800G（元库/监控/检查点/备份暂存）", "全部平台库在本机 PG；备份另落宿主机外"),
-    ("datalake-dev-util-01", "消息与分析治理（Doris FE/Kafka Controller+Broker-1/OM/Elasticsearch 或 OpenSearch）", "外围服务", "12 vCPU", "128G", "200G（SSD 池）", "SSD 800G（Kafka 日志与检索索引分目录）", "Kafka 单副本"),
-]
-add_rows(ws3, dev_hosts)
-add_rows(ws3, [("合计（VM）", "7 台 VM（接入网关×1 + HDP 核心×4 + 外围服务×2）", "—", "96 vCPU（约 0.86:1 线程，无超配）", "1088G（宿主预留约 448G）", "7×200G", "SSD 共用约 5.0TB（余 0.6TB）；HDD 共用 6TB（余 1.2TB）",
-                "建议配置，按实际可分配资源调整")], fill=TOTAL_FILL)
+    ["主机 / 资产标识", "角色与服务", "分组", "CPU", "内存", "系统盘 / 总盘", "数据盘", "备注"],
+    [32, 46, 20, 16, 18, 24, 44, 45],
+    ["· Hyper-V 独占宿主：硬件支持、固定IP/DNS/NTP及开发VLAN由客户IT确认；宿主版本另登记。本次只调整资源，不改变Linux系统选型，不指定Windows版本或用途。",
+     "· VM内存以GiB表示、磁盘以十进制GB/TB计量；创建VHDX时按字节换算。7台Linux各100GB系统盘，Windows共512GB已包含系统与应用，不再额外加系统盘。",
+     f"· 共{TOTAL_VCPU} vCPU共享{HOST_CORES}物理核/{HOST_THREADS}逻辑线程；按核约{TOTAL_VCPU / HOST_CORES:.2f}:1，不承诺无调度等待。客户80%–90%是资源预算意向，vCPU配额与运行限额由IT核定。",
+     f"· VM合计{TOTAL_MEMORY_GIB}GiB，占标称内存约{TOTAL_MEMORY_GIB / HOST_MEMORY_GIB:.1%}；余{UNASSIGNED_MEMORY_GIB}GiB为宿主开销及未分配余量，不等同于CPU或内存的独占预留。",
+     "· SSD/HDD均为无热备盘的RAID6池，按客户说明目前无其他数据。宿主150GB从SSD扣除；池余量用于文件系统、管理组件、模板、运行状态及检查点，不继续分配给业务。",
+     "· Kafka、PG、Doris、检索、YARN临时目录落SSD池；DataNode落HDD池。虚拟盘/目录分开仍共用阵列IO；缩小的暂存/历史/监控预算需配套保留期和目录限额。",
+     f"· HDFS为3×2000GB虚拟数据盘、副本2；未扣文件系统/目录预留时，60%水位逻辑约{HDFS_LOGICAL_TB:.1f}TB。单宿主为单故障域；Linux服务数量不变，Windows不计入HDP节点。",
+     "· 表内尺寸是新建规划，不授权在线缩小已创建的虚拟磁盘；实际可用空间、动态扩展盘上限和运行开销在创建前复核。"])
+ws3.cell(1, 1, f"重庆康明斯数据中台 · 开发环境资源分配（核对日期 {RESOURCE_DATE}）")
+add_rows(ws3, [("宿主机（物理）", "承载8台VM：7台Linux平台节点＋1台Windows", "Hyper-V（独占）",
+                f"2×至强铂金8176\n{HOST_CORES}物理核/{HOST_THREADS}线程", "1536GiB（64GiB×24，按实机核对）",
+                f"{HOST_OS_SSD_GB}GB（SSD池）", "SSD 9×800GB RAID6=5600GB\nHDD 6×1800GB RAID6=7200GB",
+                "无热备盘、无既有数据；操作系统版本本次不调整")])
+add_rows(ws3, [
+    (vm.name, f"{vm.label}（{vm.services}）", vm.group, f"{vm.vcpu} vCPU", f"{vm.memory_gib}GiB",
+     f"{vm.system_ssd_gb}GB（SSD池）", vm.data_disk_label, vm.note)
+    for vm in DEV_VMS
+])
+add_rows(ws3, [("合计（VM）", "8台VM：接入网关1＋HDP核心4＋外围2＋Windows1", "—",
+                f"{TOTAL_VCPU} vCPU", f"{TOTAL_MEMORY_GIB}GiB",
+                f"7×100GB＋512GB\n合计{VM_SYSTEM_SSD_GB}GB",
+                f"数据SSD {VM_DATA_SSD_GB}GB＋HDD {VM_HDD_GB}GB",
+                f"VM总SSD {VM_SSD_GB}GB；Windows只计一次512GB")], fill=TOTAL_FILL)
+add_rows(ws3, [("剩余 / 预留", "宿主开销及未分配资源，不是第二套可承诺业务容量", "—",
+                "共享调度，不按线程差额承诺独占核", f"{UNASSIGNED_MEMORY_GIB}GiB",
+                f"宿主系统{HOST_OS_SSD_GB}GB已扣",
+                f"SSD {SSD_UNALLOCATED_GB}GB（{SSD_UNALLOCATED_GB / SSD_POOL_GB:.1%}）\nHDD {HDD_UNALLOCATED_GB}GB（{HDD_UNALLOCATED_GB / HDD_POOL_GB:.1%}）",
+                "已覆盖客户10%–20%预留建议；按实际格式化容量复核")], fill=WARN_FILL)
 finish(ws3)
+for row in ws3.iter_rows():
+    for cell in row:
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    ws3.row_dimensions[row[0].row].height = 84 if 3 <= row[0].row <= 13 else 32
 
 wb.save(TARGET)
 print("sheets:", wb.sheetnames)

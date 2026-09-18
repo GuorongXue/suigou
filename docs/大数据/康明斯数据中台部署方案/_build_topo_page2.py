@@ -1,4 +1,5 @@
-"""生成存算分离（17台，Doris BE 独立）两页与开发环境（6台/无HA）一页；存算一体两页为静态副本，不由本脚本改写。"""
+"""更新17台生产与8台开发VM拓扑；--development-only仅改开发页，保留其他页面。"""
+import argparse
 import base64
 import io
 import pathlib
@@ -6,9 +7,18 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
+from _dev_resources import (
+    DEV_VMS, DEV_VM_BY_NAME, HDD_POOL_GB, HDD_UNALLOCATED_GB, HDFS_LOGICAL_TB,
+    HOST_CORES, HOST_MEMORY_GIB, HOST_OS_SSD_GB, HOST_THREADS,
+    SSD_POOL_GB, SSD_UNALLOCATED_GB, TOTAL_MEMORY_GIB, TOTAL_VCPU,
+    UNASSIGNED_MEMORY_GIB, VM_HDD_GB, VM_SSD_GB,
+)
 from PIL import Image
 
 sys.stdout.reconfigure(encoding="utf-8")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--development-only", action="store_true")
+args = parser.parse_args()
 HERE = pathlib.Path(__file__).parent
 LOGOS = HERE.parent / "logos"
 TARGET = HERE / "康明斯数据中台-物理软件拓扑图.drawio"
@@ -208,11 +218,12 @@ page2 = ('<diagram id="soft-topo" name="软件部署拓扑图-存算分离">'
          f'<mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="{PAGE_WIDTH}" pageHeight="{PAGE_HEIGHT}" math="0" shadow="0">'
          '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
-# ---------- 开发环境（7 台 / 无 HA：接入网关 ×1 + HDP 核心 ×4 + 外围服务 ×2，功能覆盖与生产一致） ----------
+# ---------- 开发环境（7台Linux平台节点 + 1台独立Windows VM） ----------
 cells = []
-cells.append(f'<mxCell id="titleDev" value="重庆康明斯数据中台 — 开发环境软件部署拓扑图（7 台 / 无 HA：接入网关 ×1 + HDP 核心 ×4 + 外围服务 ×2）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="titleDev" value="重庆康明斯数据中台 — 开发环境软件部署拓扑（Hyper-V：7 台 Linux + 1 台 Windows）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
 
-zone("devGwZone", "接入网关 ×1（统一提交与访问入口：SQL / REST / API 网关、采集与提交客户端）", 40, 80, 1680, 575, "#dae8fc", "#6c8ebf", 24)
+zone("devGwZone", "接入网关 ×1（SQL / REST / API、采集与提交入口）", 40, 80, 1100, 575, "#dae8fc", "#6c8ebf", 24)
+zone("devWinZone", "Windows 独立 VM ×1", 1160, 80, 560, 575, "#e1d5e7", "#9673a6", 24)
 zone("devHdpZone", "HDP 核心集群 ×4 · Ambari 栈内（主控与存算；Spark / Flink / Tez 以 YARN 容器运行）", 40, 675, 1680, 1090, "#f8cecc", "#b85450", 24)
 zone("devEdgeZone", "外围与平台服务 ×2（元库、调度控制、安全、监控告警、Doris / Kafka / 治理）", 40, 1785, 1680, 575, "#fff2cc", "#d6b656", 30)
 
@@ -287,53 +298,75 @@ dev_hosts = [
         ("OpenMetadata · 定时采集任务", "openmetadata", False),
         ("Elasticsearch / OpenSearch（检索·二选一）", "elasticsearch", False),
     ]),
+    ("devwin1", "devWinZone", "datalake-dev-win-01 · Windows", "#9673a6", 15, 55, [
+        ("Windows 虚拟机（版本另定）", None, False),
+        ("独立资源，不部署 HDP 组件", None, False),
+        ("用途及应用软件另行确认", None, False),
+        ("ComputerName：dl-dev-win-01", None, False),
+        ("四段名为资产标识 / DNS 别名", None, False),
+    ]),
 ]
 for cid, parent, name, stroke, hx, hy, comps in dev_hosts:
     host(cid, parent, name, hx, hy, 520, 500, stroke)
     for j, (lbl, lg, dashed) in enumerate(comps):
         chip(f"{cid}c{j}", cid, lbl, 15, 42 + j * 50, 490, 42, stroke, lg, dashed=dashed)
 
-note("devNote", "1", "开发环境边界（7 台 / 无 HA，功能覆盖与生产一致）：\n"
+note("devNote", "1", "开发环境边界（8 台 VM：7 台 Linux + 1 台 Windows，共用 Hyper-V 独占宿主）：\n"
      "• ZooKeeper ×3 提供协调多数派；NameNode、ResourceManager、Metastore、HiveServer2、Kyuubi、Knox、APISIX、SeaTunnel Master、PostgreSQL、Doris FE、Kafka Controller 均为单实例，不配置 keepalived / VIP，故障恢复依赖重启、重建与备份；SecondaryNameNode 仅提供 NameNode 检查点，不自动接管。\n"
      "• HDFS 共 3 个 DataNode，副本数按 2 配置；Doris BE ×3 与存算节点混部（worker-01～03），建表副本按需 1～3；Kafka Broker×1 为单副本仅验证功能，内部主题与建表副本参数须显式按 1 配置。\n"
-     "• 安全授权（Ranger/KMS）、SQL/REST/API 入口（Kyuubi/Knox/APISIX）、采集（PLC4X 按需）、调度、治理、监控告警与历史服务与生产同构；DolphinScheduler 执行 Worker 所在节点安装同套提交客户端；PG 备份应另复制到异机目录。\n"
-     "• 仅用于功能开发与联调，不承载生产数据、性能及容灾验证；Kerberos 按需启用。数据流方向与生产软件部署拓扑一致。", 40, 2385, 1680, 150)
+    "• Linux 角色分工保持不变，DolphinScheduler 执行节点安装同套客户端；Windows 不加入 HDP。单宿主不提供物理故障隔离，PG 备份应另复制到宿主机外。\n"
+    "• 用于功能联调及本环境回归，不据此承诺生产性能或物理 HA；Kerberos 按需启用。资源见开发物理页，本次不调整操作系统选型。", 40, 2385, 1680, 150)
 
 page_dev = ('<diagram id="dev-topo" name="软件部署拓扑图-开发环境">'
             '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="2580" math="0" shadow="0">'
             '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
-# ---------- 开发环境物理拓扑页（单物理机虚拟化 / 7 台 VM） ----------
+# ---------- 开发环境物理拓扑页（Hyper-V独占宿主 / 8台VM） ----------
 cells = []
-cells.append(f'<mxCell id="titleDevPhys" value="重庆康明斯数据中台 — 开发环境物理拓扑图（单物理机虚拟化 / 7 台 VM，按可分配资源调整）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="40" as="geometry" /></mxCell>')
-chip("devNet", "1", "开发业务网络 · 独立 VLAN；地址、DNS 与防火墙由甲方分配，与生产网络隔离", 240, 80, 1280, 50, "#6c8ebf", fill="#EDF2FA")
-chip("devHostBox", "1", "宿主机（物理）：2×至强铂金 8176（56C/112T）｜内存 1536G（64G×24）｜SSD 800G×9 RAID6≈5.6TB 可用｜HDD 1.8TB×6 RAID6≈7.2TB 可用｜虚拟化平台由甲方确定", 140, 150, 1480, 50, "#666666", fill="#F5F5F5")
+cells.append(f'<mxCell id="titleDevPhys" value="重庆康明斯数据中台 — 开发环境资源分配（Hyper-V 独占宿主 / 8 台 VM）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1680" height="50" as="geometry" /></mxCell>')
+chip("devHostBox", "1", f"Hyper-V 独占宿主｜2×至强铂金 8176：{HOST_CORES} 物理核 / {HOST_THREADS} 线程｜内存 {HOST_MEMORY_GIB}GiB（64GiB×24）\n"
+     f"SSD 9×800GB RAID6={SSD_POOL_GB}GB；HDD 6×1800GB RAID6={HDD_POOL_GB}GB（均无热备盘，无既有数据）\n"
+     f"宿主系统 {HOST_OS_SSD_GB}GB 从 SSD 池扣除；操作系统选型本次不调整", 140, 85, 1480, 90, "#666666", fill="#F5F5F5")
+chip("devNet", "1", "独立开发 VLAN · 固定主机名 / IP / DNS / NTP 由客户 IT 提供，与生产网络隔离", 240, 195, 1280, 45, "#6c8ebf", fill="#EDF2FA")
 
-zone("devPhysGw", "接入网关 VM ×1", 40, 230, 1680, 230, "#dae8fc", "#6c8ebf", 24)
-zone("devPhysHdp", "HDP 核心集群 VM ×4", 40, 490, 1680, 395, "#f8cecc", "#b85450", 24)
-zone("devPhysEdge", "外围与平台服务 VM ×2", 40, 915, 1680, 235, "#fff2cc", "#d6b656", 30)
+zone("devPhysGw", "接入网关 VM ×1", 40, 270, 1080, 220, "#dae8fc", "#6c8ebf", 24)
+zone("devPhysWin", "Windows 独立 VM ×1", 1140, 270, 580, 220, "#e1d5e7", "#9673a6", 24)
+zone("devPhysHdp", "HDP 核心集群 VM ×4", 40, 520, 1680, 395, "#f8cecc", "#b85450", 24)
+zone("devPhysEdge", "外围与平台服务 VM ×2", 40, 945, 1680, 235, "#fff2cc", "#d6b656", 30)
 
 dev_specs = [
-    ("devpgw1", "devPhysGw", "datalake-dev-gw-01 · 接入网关", "12 vCPU / 128G", "SSD 300G（scratch / 缓冲 / 日志）", "#6c8ebf", 30, 70),
-    ("devpm1", "devPhysHdp", "datalake-dev-master-01 · 主控与管理", "12 vCPU / 128G", "SSD 500G（元数据 / 历史 / 管理）", "#82b366", 30, 70),
-    ("devpw1", "devPhysHdp", "datalake-dev-worker-01 · 存算-1", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 585, 70),
-    ("devpw2", "devPhysHdp", "datalake-dev-worker-02 · 存算-2", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 1140, 70),
-    ("devpw3", "devPhysHdp", "datalake-dev-worker-03 · 存算-3", "16 vCPU / 192G", "HDD 2TB（HDFS）+ SSD 400G（Doris/临时）", "#b85450", 30, 215),
-    ("devpu0", "devPhysEdge", "datalake-dev-util-00 · 平台服务", "12 vCPU / 128G", "SSD 800G（元库 / 监控 / 检查点 / 备份暂存）", "#d6b656", 30, 70),
-    ("devpu1", "devPhysEdge", "datalake-dev-util-01 · 消息与分析治理", "12 vCPU / 128G", "SSD 800G（Kafka 日志与检索索引分目录）", "#d79b00", 585, 70),
+    ("devpgw1", "devPhysGw", "datalake-dev-gw-01", "#6c8ebf", 30, 60),
+    ("devpm1", "devPhysHdp", "datalake-dev-master-01", "#82b366", 30, 70),
+    ("devpw1", "devPhysHdp", "datalake-dev-worker-01", "#b85450", 585, 70),
+    ("devpw2", "devPhysHdp", "datalake-dev-worker-02", "#b85450", 1140, 70),
+    ("devpw3", "devPhysHdp", "datalake-dev-worker-03", "#b85450", 30, 215),
+    ("devpu0", "devPhysEdge", "datalake-dev-util-00", "#d6b656", 30, 70),
+    ("devpu1", "devPhysEdge", "datalake-dev-util-01", "#d79b00", 585, 70),
+    ("devpwin1", "devPhysWin", "datalake-dev-win-01", "#9673a6", 30, 60),
 ]
-for cid, parent, name, cpu, disk, stroke, px, py in dev_specs:
-    chip(cid, parent, f"{name}\n{cpu} ｜ 系统盘 200G（SSD 池）｜ 数据盘 {disk}", px, py, 520, 130, stroke, fill="#FFFFFF")
+for cid, parent, name, stroke, px, py in dev_specs:
+    vm = DEV_VM_BY_NAME[name]
+    if vm.group == "Windows 独立 VM":
+        description = f"{name} · Windows\n{vm.vcpu} vCPU / {vm.memory_gib}GiB ｜ SSD 共 {vm.system_ssd_gb}GB（含系统与应用）\nComputerName：dl-dev-win-01；用途及版本另定"
+    else:
+        description = f"{name} · {vm.label}\n{vm.vcpu} vCPU / {vm.memory_gib}GiB ｜ 系统盘 {vm.system_ssd_gb}GB（SSD）\n数据盘 {vm.data_disk_label}"
+    chip(cid, parent, description, px, py, 520, 120, stroke, fill="#FFFFFF")
 edge("devpeGw", "devNet", "devPhysGw", "", "#8FA6BD", (0.5, 1), (0.5, 0))
-edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (0.7, 1), (1, 0.5), points=[(1745, 155), (1745, 687.5)])
-edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (0.8, 1), (1, 0.5), points=[(1775, 155), (1775, 1032.5)])
+edge("devpeWin", "devNet", "devPhysWin", "", "#8FA6BD", (0.9, 1), (0.5, 0))
+edge("devpeHdp", "devNet", "devPhysHdp", "", "#8FA6BD", (1, 0.35), (1, 0.5), points=[(1735, 210), (1735, 717.5)])
+edge("devpeEdge", "devNet", "devPhysEdge", "", "#8FA6BD", (1, 0.7), (1, 0.5), points=[(1750, 227), (1750, 1062.5)])
 
-note("devPhysNote", "1", "• 全部 7 台 VM 部署在同一宿主机（合计 96 vCPU / 1088G，约 0.86:1 线程无超配，宿主预留约 448G）；VM 需保证 x86-64-v2 指令集与稳定时钟，尽量不跨 NUMA 节点。\n"
-     "• 存储按 SSD/HDD 两个 RAID6 池划分虚拟盘：Kafka 日志、PG、Doris BE、检索索引、YARN 临时落 SSD 池，HDFS DataNode 落 HDD 池；IO 争抢发生在阵列层，副本 2 不能提供磁盘级故障域隔离。HDFS 60% 水位下逻辑容量约 1.4TB，仅适功能样本。\n"
-     "• 单物理机为单故障域：整机断电/维护全环境停；PG 备份必须另复制到宿主机之外；服务落位见开发环境软件部署拓扑页。", 40, 1180, 1680, 110)
+chip("devTotals", "1", f"VM 合计：8 台 / {TOTAL_VCPU} vCPU / {TOTAL_MEMORY_GIB}GiB ｜ SSD {VM_SSD_GB}GB + 宿主系统 {HOST_OS_SSD_GB}GB ｜ HDD {VM_HDD_GB}GB\n"
+     f"剩余 / 预留：内存 {UNASSIGNED_MEMORY_GIB}GiB ｜ SSD {SSD_UNALLOCATED_GB}GB（{SSD_UNALLOCATED_GB / SSD_POOL_GB:.1%}）｜ HDD {HDD_UNALLOCATED_GB}GB（{HDD_UNALLOCATED_GB / HDD_POOL_GB:.1%}）",
+     40, 1200, 1680, 66, "#82b366", fill="#F3F8F1")
+note("devPhysNote", "1", "• vCPU 共用宿主物理核与超线程，不承诺无调度等待；客户 80%–90% 为资源预算意向，最终配额由 IT 核定。\n"
+     "• 磁盘用十进制 GB/TB、内存用 GiB；创建 VHDX 按字节换算。池余量用于文件系统、模板、管理及运行状态，不继续分配给业务；本表不授权在线缩盘。\n"
+     f"• SSD 承载系统、元库、Kafka、检索、Doris 及临时目录；HDFS 使用 HDD 3×2000GB、副本2，60%水位理论逻辑约 {HDFS_LOGICAL_TB:.1f}TB（未扣文件系统/目录预留）。\n"
+     "• 单宿主为单故障域，虚拟盘分开不等于物理隔离；Linux 服务分工不变。Windows 512GB 已含系统与应用，其四段名为资产/DNS标识。",
+     40, 1285, 1680, 120, 12)
 
 page_dev_phys = ('<diagram id="dev-phys" name="物理拓扑图-开发环境">'
-                 '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1340" math="0" shadow="0">'
+                 '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1780" pageHeight="1450" math="0" shadow="0">'
                  '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
 def physical_page(existing):
@@ -458,11 +491,12 @@ def validate_diagrams(xml):
     assert dev is not None
     dev_items = dev.findall("mxGraphModel/root/mxCell")
     dev_host_cells = [c for c in dev_items if c.get("value", "").startswith("datalake-dev-")]
-    assert len(dev_host_cells) == 7, "dev environment must stay at 7 hosts"
+    assert len(dev_host_cells) == len(DEV_VMS) == 8, "dev requires 7 Linux hosts plus 1 Windows VM"
     gw_hosts = [c for c in dev_host_cells if c.get("parent") == "devGwZone"]
     hdp_hosts = [c for c in dev_host_cells if c.get("parent") == "devHdpZone"]
     edge_hosts = [c for c in dev_host_cells if c.get("parent") == "devEdgeZone"]
-    assert len(gw_hosts) == 1 and len(hdp_hosts) == 4 and len(edge_hosts) == 2, "dev must split into 1 gateway + 4 HDP + 2 peripheral hosts"
+    windows_hosts = [c for c in dev_host_cells if c.get("parent") == "devWinZone"]
+    assert (len(gw_hosts), len(hdp_hosts), len(edge_hosts), len(windows_hosts)) == (1, 4, 2, 1), "dev groups must stay at 1 gateway + 4 HDP + 2 peripheral + 1 Windows"
     dev_counts = {"ZooKeeper-": 3, "HDFS · DataNode-": 3, "YARN · NodeManager-": 3,
                   "HDFS · NameNode": 1, "HDFS · SecondaryNameNode": 1,
                   "YARN · ResourceManager": 1, "YARN · Timeline": 1, "Ambari Server": 1,
@@ -480,24 +514,37 @@ def validate_diagrams(xml):
         assert sum(c.get("value", "").startswith(prefix) for c in dev_items) == count, f"dev role count: {prefix}"
     dev_chips = [c for c in dev_items if c.get("parent", "") in {"devgw1", "devm1", "devw1", "devw2", "devw3", "devu0", "devu1"}]
     assert not any(re.search(r"keepalived|VIP|（主）|（备）|JournalNode|ZKFC|Hue", c.get("value", "")) for c in dev_chips), "HA-only or removed role in dev page"
+    windows_chips = [c for c in dev_items if c.get("parent") == "devwin1"]
+    assert not any(re.search(r"DataNode|NodeManager|ZooKeeper|Doris|SeaTunnel|Ambari", c.get("value", "")) for c in windows_chips), "Windows is not an HDP node"
     dev_phys = tree.find("diagram[@id='dev-phys']")
     assert dev_phys is not None
     phys_items = dev_phys.findall("mxGraphModel/root/mxCell")
-    dev_name_pattern = r"datalake-dev-(?:gw|master|worker|util)-\d{2}"
+    dev_name_pattern = r"datalake-dev-(?:gw|master|worker|util|win)-\d{2}"
     phys_names = {n for c in phys_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
     soft_names = {n for c in dev_items for n in re.findall(dev_name_pattern, c.get("value", ""))}
-    assert len(phys_names) == 7 and phys_names == soft_names, "dev host lists differ between pages"
+    assert phys_names == soft_names == set(DEV_VM_BY_NAME), "dev host lists differ from the resource plan"
+    for vm in DEV_VMS:
+        vm_cells = [c for c in phys_items if c.get("value", "").startswith(vm.name + " ·")]
+        assert len(vm_cells) == 1, f"missing resource card: {vm.name}"
+        label = vm_cells[0].get("value", "")
+        assert f"{vm.vcpu} vCPU / {vm.memory_gib}GiB" in label, f"CPU/memory mismatch: {vm.name}"
+        assert f"{vm.system_ssd_gb}GB" in label, f"system disk mismatch: {vm.name}"
+    assert not any(re.search(r"无超配|1\.4TB|虚拟化平台由甲方确定", c.get("value", "")) for c in phys_items), "obsolete dev resource claims"
 
 
 content = TARGET.read_text(encoding="utf-8")
-new_content, p = re.subn(r'<diagram\b[^>]*\bid="phys-topo"[^>]*>.*?</diagram>', lambda m: physical_page(m.group()), content, flags=re.S)
-assert p == 1, f"expect 1 phys-topo diagram, got {p}"
-new_content, n = re.subn(r'<diagram\b[^>]*\bid="soft-topo"[^>]*>.*?</diagram>', lambda _: page2, new_content, flags=re.S)
-assert n == 1, f"expect 1 soft-topo diagram, got {n}"
+new_content = content
+if not args.development_only:
+    new_content, p = re.subn(r'<diagram\b[^>]*\bid="phys-topo"[^>]*>.*?</diagram>', lambda m: physical_page(m.group()), new_content, flags=re.S)
+    assert p == 1, f"expect 1 phys-topo diagram, got {p}"
+    new_content, n = re.subn(r'<diagram\b[^>]*\bid="soft-topo"[^>]*>.*?</diagram>', lambda _: page2, new_content, flags=re.S)
+    assert n == 1, f"expect 1 soft-topo diagram, got {n}"
 new_content, k = re.subn(r'<diagram\b[^>]*\bid="dev-phys"[^>]*>.*?</diagram>', lambda _: page_dev_phys, new_content, flags=re.S)
 new_content, m = re.subn(r'<diagram\b[^>]*\bid="dev-topo"[^>]*>.*?</diagram>', lambda _: (page_dev if k else page_dev_phys + page_dev), new_content, flags=re.S)
 if m == 0:
     new_content = new_content.replace("</mxfile>", (("" if k else page_dev_phys) + page_dev) + "</mxfile>")
 validate_diagrams(new_content)
+assert TARGET.read_text(encoding="utf-8") == content, "drawio changed while generating; reload and retry"
 TARGET.write_text(new_content, encoding="utf-8")
-print("updated pages: separated 17 hosts (Doris BE x3 standalone, workers x4); dev 7 hosts no-HA (1 gateway + 4 HDP core + 2 peripheral, phys+soft pages)")
+print("updated dev physical/software pages: Hyper-V, 7 Linux + 1 Windows, 96 vCPU, 1120GiB; "
+      + ("other pages preserved" if args.development_only else "production separated pages also regenerated"))

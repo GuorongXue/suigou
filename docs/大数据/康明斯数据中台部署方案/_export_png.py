@@ -1,10 +1,15 @@
 """本地导出 drawio 各页 PNG；传入 Markdown 时导出同名 PDF。"""
+import argparse
 import base64, html, io, json, pathlib, re, subprocess, sys, tempfile, urllib.parse, zlib
 import xml.etree.ElementTree as ET
 
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = pathlib.Path(__file__).parent
-SRC = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "康明斯数据中台-物理软件拓扑图.drawio"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("source", nargs="?", type=pathlib.Path, default=HERE / "康明斯数据中台-物理软件拓扑图.drawio")
+parser.add_argument("--page-id", action="append", default=[])
+args = parser.parse_args()
+SRC = args.source
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
 
@@ -91,11 +96,16 @@ def export_document(source):
 
 
 if SRC.suffix.lower() == ".md":
+    if args.page_id:
+        parser.error("--page-id applies only to drawio exports")
     export_document(SRC)
     raise SystemExit(0)
 
 root = ET.parse(SRC).getroot()
 diagrams = root.findall("diagram")
+unknown_pages = set(args.page_id) - {d.get("id") for d in diagrams}
+if unknown_pages:
+    parser.error("unknown page ids: " + ", ".join(sorted(unknown_pages)))
 full_xml = ET.tostring(root, encoding="unicode")
 
 
@@ -130,6 +140,8 @@ def bounds(model):
 
 
 for i, d in enumerate(diagrams):
+    if args.page_id and d.get("id") not in args.page_id:
+        continue
     name = d.get("name")
     x1, y1, x2, y2 = bounds(page_model(d))
     w, h = int(x2 - min(x1, 0) + 60), int(y2 - min(y1, 0) + 60)
