@@ -1,0 +1,8 @@
+# ip,hostname,role  （hostname 一律小写，Ambari/Kerberos 不吃大写）
+192.168.248.46,ccecslsdmpgtw01,gateway
+192.168.248.47,ccecslsdmpmgt01,master-repo
+192.168.248.48,ccecslsdmpwrk01,worker
+192.168.248.49,ccecslsdmpwrk02,worker
+192.168.248.50,ccecslsdmpwrk03,worker
+192.168.248.51,ccecslsdmpplt01,util-platform
+192.168.248.52,ccecslsdmpmag01,util-governance
