@@ -56,16 +56,16 @@ def add_row(row, fill=None):
 for vm in POOL_VMS:
     add_row([vm.name, f"{vm.label}（{vm.group}）", vm.vcpu, f"{vm.memory_gib}GiB",
              f"{vm.system_gb}GB", vm.data_disk_label, vm.services, vm.note])
-add_row(["合计", "13 台（管理×3 / 平台×2 / 网关×2 / 存算×3 / 消息×3）",
+add_row(["合计", "16 台（管理×3 / 平台×2 / 网关×2 / 存算×3 / Doris×3 / 消息×3）",
          POOL_TOTAL_VCPU, f"{POOL_TOTAL_MEMORY_GIB}GiB", f"{sum(vm.system_gb for vm in POOL_VMS)}GB",
          f"数据盘 {sum(vm.data_gb for vm in POOL_VMS)}GB", f"存储合计 {POOL_TOTAL_GB}GB（系统盘+数据盘）",
          f"池内余量 vCPU {POOL_FREE_VCPU} / 内存 {POOL_FREE_MEMORY_GIB}GiB / 存储 {POOL_FREE_GB}GB"], fill=TOTAL_FILL)
 
 ws.append([])
 for line in (
-    "· 本 sheet 为按超融合资源池申请资源的口径；磁盘用十进制 GB/TB、内存用 GiB；vCPU 配比与超分策略由资源池管理方核定。",
-    "· 与 17 台存算分离版差异：Worker 4→3 且 Doris BE 回归混部（独立 BE 主机取消）、Kafka 缩为小规格 VM；组件集不变。",
-    f"· HDFS 3×DataNode、副本 2、60% 水位理论逻辑约 {POOL_HDFS_LOGICAL_TB:.1f}TB（未扣文件系统/目录预留）；若池存储层无冗余保护或扩容，应改副本 3 重新核算。",
+    "· 本 sheet 为按超融合资源池申请资源的口径；磁盘用十进制 GB/TB、内存用 GiB；vCPU 配比与超分策略由资源池管理方核定。全部 VM 系统盘 150GB。",
+    "· 与 17 台存算分离版差异：Worker 4→3、Kafka 缩为小规格 VM；Doris BE 保持独立主机（×3）；组件集不变。",
+    f"· HDFS 3×DataNode、副本 2、60% 水位理论逻辑约 {POOL_HDFS_LOGICAL_TB:.2f}TB（未扣文件系统/目录预留）；若池存储层无冗余保护或扩容，应改副本 3 重新核算。",
     "· 超融合同池不等于物理故障隔离；VM 反亲和/宿主分布、存储冗余级别需资源池管理方确认。池内余量用于快照/模板/运行开销，不再分配业务 VM。",
 ):
     ws.append([line])
@@ -74,5 +74,5 @@ for line in (
 
 assert set(wb.sheetnames) - before <= {SHEET} and before <= set(wb.sheetnames), "other sheets must stay"
 wb.save(TARGET)
-print(f"sheet '{SHEET}' written: 13 VMs, {POOL_TOTAL_VCPU}/{POOL_VCPU} vCPU, "
+print(f"sheet '{SHEET}' written: {len(POOL_VMS)} VMs, {POOL_TOTAL_VCPU}/{POOL_VCPU} vCPU, "
       f"{POOL_TOTAL_MEMORY_GIB}/{POOL_MEMORY_GIB}GiB, {POOL_TOTAL_GB}/{POOL_STORAGE_GB}GB; sheets={wb.sheetnames}")
