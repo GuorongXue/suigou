@@ -69,13 +69,14 @@ def note(cid, parent, label, x, y, w, h, fs=13):
     cells.append(f'<mxCell id="{cid}" value="{esc(label)}" style="{FONT}text;html=1;whiteSpace=wrap;fontSize={fs};align=left;verticalAlign=middle;spacing=6;" vertex="1" parent="{parent}"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry" /></mxCell>')
 
 # ---------- 软件部署拓扑图-资源池版 ----------
-cells.append(f'<mxCell id="titlePool" value="重庆康明斯数据中台 — 资源池版软件部署拓扑（超融合资源池 / 13 台 VM / Doris BE 混部）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1700" height="40" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="titlePool" value="重庆康明斯数据中台 — 资源池版软件部署拓扑（超融合资源池 / 16 台 VM / Doris BE 独立）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1700" height="40" as="geometry" /></mxCell>')
 
 zone("plGwZone", "接入网关 ×2（SQL / REST / API、采集与提交入口，入口主备）", 40, 80, 1140, 575, "#dae8fc", "#6c8ebf", 24)
 zone("plMasterZone", "管理节点 ×3 · HDFS / YARN 主控与 ZooKeeper、JournalNode、Doris FE", 40, 685, 1700, 420, "#d5e8d4", "#82b366", 30)
-zone("plWorkerZone", "存算节点 ×3 · HDFS / YARN 存算与 Doris BE 混部（Spark / Flink / Tez 以 YARN 容器运行）", 40, 1135, 1700, 520, "#f8cecc", "#b85450", 24)
+zone("plWorkerZone", "存算节点 ×3 · HDFS / YARN 存算（Spark / Flink / Tez 以 YARN 容器运行，不部署 Doris BE）", 40, 1135, 1700, 520, "#f8cecc", "#b85450", 24)
 zone("plUtilZone", "平台服务 ×2（元库、调度控制、安全、监控告警、治理检索）", 40, 1685, 1140, 610, "#fff2cc", "#d6b656", 30)
 zone("plKafkaZone", "消息队列 ×3（KRaft）", 1220, 1685, 520, 330, "#e1d5e7", "#9673a6", 30)
+zone("plDorisZone", "Doris 独立集群 · BE ×3（FE 位于管理节点）", 1220, 2035, 520, 260, "#ffe6cc", "#d79b00", 30)
 
 pool_hosts = [
     ("plgw1", "plGwZone", "datalake-prod-gw-01 · 接入网关-1", "#6c8ebf", 30, 55, [
@@ -130,7 +131,6 @@ pool_hosts = [
         ("Spark · Driver / Executor（YARN 容器）", "spark", False),
         ("Flink · JM / TM（YARN 容器）", "flink", False),
         ("Tez · AM / Task（YARN 容器）", "apache", False),
-        ("Doris · BE-1（与存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-1", "seatunnel", False),
         ("DolphinScheduler · 执行 Worker-1 / 作业客户端", "dolphinscheduler", False),
     ]),
@@ -140,7 +140,6 @@ pool_hosts = [
         ("Spark · Driver / Executor（YARN 容器）", "spark", False),
         ("Flink · JM / TM（YARN 容器）", "flink", False),
         ("Tez · AM / Task（YARN 容器）", "apache", False),
-        ("Doris · BE-2（与存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-2", "seatunnel", False),
         ("DolphinScheduler · 执行 Worker-2 / 作业客户端", "dolphinscheduler", False),
     ]),
@@ -150,7 +149,6 @@ pool_hosts = [
         ("Spark · Driver / Executor（YARN 容器）", "spark", False),
         ("Flink · JM / TM（YARN 容器）", "flink", False),
         ("Tez · AM / Task（YARN 容器）", "apache", False),
-        ("Doris · BE-3（与存算混部）", "doris", False),
         ("SeaTunnel · Zeta Worker-3", "seatunnel", False),
         ("DolphinScheduler · 执行 Worker-3 / 作业客户端", "dolphinscheduler", False),
     ]),
@@ -185,9 +183,11 @@ for cid, parent, name, stroke, hx, hy, comps in pool_hosts:
 for i in range(3):
     chip(f"plk{i+1}", "plKafkaZone", f"datalake-prod-kafka-0{i+1}\nController + Broker（独立进程，同机）", 18, 52 + i * 70, 484, 58, "#9673a6", "kafka", fill="#FFFFFF")
 note("plKafkaNote", "plKafkaZone", "JMX / kafka_exporter → Prometheus\n主题副本按需 1～3（三 Broker）", 18, 263, 484, 52)
+for i in range(3):
+    chip(f"pld{i+1}", "plDorisZone", f"datalake-prod-doris-0{i+1}\nDoris · BE-{i+1}（独立）", 18, 52 + i * 70, 484, 58, "#d79b00", "doris", fill="#FFFFFF")
 
-note("plNote", "1", "资源池版边界（13 台 VM，组件与生产 17 台裸机版同集）：\n"
-     "• 与 17 台存算分离版差异：Worker 4→3，Doris BE 取消独立主机、回归与存算混部；Kafka 缩为小规格 VM；其余角色分布保持一致（NN/RM 主备、ZK/JN×3、FE×3、入口 keepalived 主备）。\n"
+note("plNote", "1", "资源池版边界（16 台 VM，组件与生产 17 台裸机版同集）：\n"
+     "• 与 17 台存算分离版差异：Worker 4→3，Kafka 缩为小规格 VM；Doris BE 保持独立主机（VM×3），其余角色分布保持一致（NN/RM 主备、ZK/JN×3、FE×3、入口 keepalived 主备）。\n"
      "• HDFS 共 3 个 DataNode，副本数按 2 配置以适配 12TB 池容量；若资源池存储层无冗余保护或后续扩容，应将副本调整为 3 并重新核算容量。\n"
      "• 超融合同池的 VM 分布不等于物理故障隔离，反亲和/宿主分布需资源池管理方配置并确认；本图不承诺物理 HA。\n"
      "• 服务管理：SeaTunnel（Web / Master / Worker）纳入 Ambari；Kafka、PostgreSQL 等按独立方式管理。公共服务：node_exporter · chrony · rsyslog。", 40, 2330, 1700, 150)
@@ -198,16 +198,17 @@ page_pool_soft = ('<diagram id="pool-topo" name="软件部署拓扑图-资源池
 
 # ---------- 物理拓扑图-资源池版 ----------
 cells = []
-cells.append(f'<mxCell id="titlePoolPhys" value="重庆康明斯数据中台 — 资源池版资源分配（超融合资源池 / 13 台 VM）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1700" height="50" as="geometry" /></mxCell>')
+cells.append(f'<mxCell id="titlePoolPhys" value="重庆康明斯数据中台 — 资源池版资源分配（超融合资源池 / 16 台 VM）" style="{FONT}text;html=1;fontSize=26;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="40" y="15" width="1700" height="50" as="geometry" /></mxCell>')
 chip("plPoolBox", "1", f"超融合资源池（甲方提供，{POOL_DATE} 口径）｜可用 vCPU {POOL_VCPU} ｜ 内存 {POOL_MEMORY_GIB}GiB ｜ 存储 {POOL_STORAGE_GB / 1000:g}TB（单一存储池，含系统盘）\n"
      "宿主规格、存储冗余级别与超分策略由资源池管理方提供；VM 反亲和 / 宿主分布需另行确认", 140, 85, 1500, 70, "#666666", fill="#F5F5F5")
 chip("plNet", "1", "生产 VLAN · 固定主机名 / IP / DNS / NTP 由客户 IT 提供", 240, 175, 1300, 45, "#6c8ebf", fill="#EDF2FA")
 
 zone("plPhysGw", "接入网关 VM ×2", 40, 250, 1130, 220, "#dae8fc", "#6c8ebf", 24)
 zone("plPhysMaster", "管理节点 VM ×3", 40, 500, 1700, 220, "#d5e8d4", "#82b366", 30)
-zone("plPhysWorker", "存算节点 VM ×3（含 Doris BE 混部）", 40, 750, 1700, 220, "#f8cecc", "#b85450", 24)
-zone("plPhysUtil", "平台服务 VM ×2", 40, 1000, 1130, 220, "#fff2cc", "#d6b656", 30)
-zone("plPhysKafka", "消息队列 VM ×3", 40, 1250, 1700, 220, "#e1d5e7", "#9673a6", 30)
+zone("plPhysWorker", "存算节点 VM ×3（不含 Doris BE）", 40, 750, 1700, 220, "#f8cecc", "#b85450", 24)
+zone("plPhysDoris", "Doris BE 独立 VM ×3", 40, 1000, 1700, 220, "#ffe6cc", "#d79b00", 30)
+zone("plPhysUtil", "平台服务 VM ×2", 40, 1250, 1130, 220, "#fff2cc", "#d6b656", 30)
+zone("plPhysKafka", "消息队列 VM ×3", 40, 1500, 1700, 220, "#e1d5e7", "#9673a6", 30)
 
 pool_specs = [
     ("plpgw1", "plPhysGw", "datalake-prod-gw-01", "#6c8ebf", 30, 60),
@@ -218,6 +219,9 @@ pool_specs = [
     ("plpw1", "plPhysWorker", "datalake-prod-worker-01", "#b85450", 30, 60),
     ("plpw2", "plPhysWorker", "datalake-prod-worker-02", "#b85450", 585, 60),
     ("plpw3", "plPhysWorker", "datalake-prod-worker-03", "#b85450", 1140, 60),
+    ("plpd1", "plPhysDoris", "datalake-prod-doris-01", "#d79b00", 30, 60),
+    ("plpd2", "plPhysDoris", "datalake-prod-doris-02", "#d79b00", 585, 60),
+    ("plpd3", "plPhysDoris", "datalake-prod-doris-03", "#d79b00", 1140, 60),
     ("plpu1", "plPhysUtil", "datalake-prod-util-01", "#d6b656", 30, 60),
     ("plpu2", "plPhysUtil", "datalake-prod-util-02", "#d6b656", 585, 60),
     ("plpk1", "plPhysKafka", "datalake-prod-kafka-01", "#9673a6", 30, 60),
@@ -230,16 +234,16 @@ for cid, parent, name, stroke, px, py in pool_specs:
                    f"数据盘 {vm.data_disk_label}")
     chip(cid, parent, description, px, py, 520, 120, stroke, fill="#FFFFFF")
 
-chip("plTotals", "1", f"VM 合计：13 台 / {POOL_TOTAL_VCPU} vCPU / {POOL_TOTAL_MEMORY_GIB}GiB ｜ 存储 {POOL_TOTAL_GB}GB（系统盘+数据盘）\n"
+chip("plTotals", "1", f"VM 合计：16 台 / {POOL_TOTAL_VCPU} vCPU / {POOL_TOTAL_MEMORY_GIB}GiB ｜ 存储 {POOL_TOTAL_GB}GB（系统盘+数据盘）\n"
      f"池内余量：vCPU {POOL_FREE_VCPU} ｜ 内存 {POOL_FREE_MEMORY_GIB}GiB ｜ 存储 {POOL_FREE_GB}GB（{POOL_FREE_GB / POOL_STORAGE_GB:.1%}）",
-     40, 1510, 1700, 66, "#82b366", fill="#F3F8F1")
-note("plPhysNote", "1", "• 磁盘用十进制 GB/TB、内存用 GiB；vCPU 与宿主物理核的配比及超分策略由资源池管理方核定，不承诺无调度等待。\n"
-     f"• 每台存算节点数据盘 2200GB = HDFS 约 1600GB + Doris BE 缓存约 400GB + 容器临时约 200GB；HDFS 3×1600GB、副本 2、60% 水位理论逻辑约 {POOL_HDFS_LOGICAL_TB:.1f}TB（未扣文件系统/目录预留）。\n"
+     40, 1760, 1700, 66, "#82b366", fill="#F3F8F1")
+note("plPhysNote", "1", "• 磁盘用十进制 GB/TB、内存用 GiB；vCPU 与宿主物理核的配比及超分策略由资源池管理方核定，不承诺无调度等待。全部 VM 系统盘 150GB。\n"
+     f"• 每台存算节点数据盘 1600GB = HDFS 约 1400GB + 容器临时约 200GB；Doris BE 独立 VM 数据盘 400GB（查询缓存/临时数据，湖仓数据存 HDFS）；HDFS 3×1400GB、副本 2、60% 水位理论逻辑约 {POOL_HDFS_LOGICAL_TB:.2f}TB（未扣文件系统/目录预留）。\n"
      "• 池内余量用于快照、模板与运行开销，不再分配给业务 VM；容量按业务增长向资源池方申请扩容。\n"
-     "• 本页为按资源池申请资源的口径；角色与组件分布见「软件部署拓扑图-资源池版」。", 40, 1595, 1700, 120, 12)
+     "• 本页为按资源池申请资源的口径；角色与组件分布见「软件部署拓扑图-资源池版」。", 40, 1845, 1700, 120, 12)
 
 page_pool_phys = ('<diagram id="pool-phys" name="物理拓扑图-资源池版">'
-                  '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1780" pageHeight="1780" math="0" shadow="0">'
+                  '<mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1780" pageHeight="2040" math="0" shadow="0">'
                   '<root><mxCell id="0" /><mxCell id="1" parent="0" />' + "".join(cells) + '</root></mxGraphModel></diagram>')
 
 
@@ -262,14 +266,14 @@ def validate(xml):
     assert soft is not None and phys is not None
     soft_items = soft.findall("mxGraphModel/root/mxCell")
     phys_items = phys.findall("mxGraphModel/root/mxCell")
-    pattern = r"datalake-prod-(?:master|util|gw|worker|kafka)-\d{2}"
+    pattern = r"datalake-prod-(?:master|util|gw|worker|doris|kafka)-\d{2}"
     soft_names = {n for c in soft_items for n in re.findall(pattern, c.get("value", ""))}
     phys_names = {n for c in phys_items for n in re.findall(pattern, c.get("value", ""))}
     assert soft_names == phys_names == set(POOL_VM_BY_NAME), "host lists differ from the resource plan"
-    assert not any("doris-0" in c.get("value", "") for c in soft_items + phys_items), "pool edition has no standalone doris hosts"
     worker_parents = {"plw1", "plw2", "plw3"}
     be_chips = [c for c in soft_items if "Doris · BE-" in c.get("value", "")]
-    assert len(be_chips) == 3 and {c.get("parent") for c in be_chips} == worker_parents, "Doris BE must colocate on the 3 workers"
+    assert len(be_chips) == 3 and {c.get("parent") for c in be_chips} == {"plDorisZone"}, "Doris BE must form a standalone zone"
+    assert not any("Doris" in c.get("value", "") for c in soft_items if c.get("parent") in worker_parents), "worker must not host Doris roles"
     fe_chips = [c for c in soft_items if c.get("value", "").startswith("Doris · FE-")]
     assert len(fe_chips) == 3 and {c.get("parent") for c in fe_chips} == {"plm1", "plm2", "plm3"}
     counts = {"HDFS · DataNode-": 3, "YARN · NodeManager-": 3, "ZooKeeper-": 3, "HDFS · JournalNode-": 3,
@@ -307,4 +311,4 @@ assert untouched == untouched_old, "non-pool pages must stay byte-identical"
 validate(new_content)
 assert TARGET.read_text(encoding="utf-8") == content, "drawio changed while generating; reload and retry"
 TARGET.write_text(new_content, encoding="utf-8")
-print(f"updated pool pages: 13 VMs, {POOL_TOTAL_VCPU}/{POOL_VCPU} vCPU, {POOL_TOTAL_MEMORY_GIB}/{POOL_MEMORY_GIB}GiB, {POOL_TOTAL_GB}/{POOL_STORAGE_GB}GB")
+print(f"updated pool pages: 16 VMs, {POOL_TOTAL_VCPU}/{POOL_VCPU} vCPU, {POOL_TOTAL_MEMORY_GIB}/{POOL_MEMORY_GIB}GiB, {POOL_TOTAL_GB}/{POOL_STORAGE_GB}GB")
