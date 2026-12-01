@@ -1,0 +1,15 @@
+col_name,data_type,comment
+id,string,ID
+product_tax_category_code,string,商品税收分类编码
+product_tax_category_code_version,string,商品税收分类编码版本
+product_tax_category_name,string,税收分类编码名称
+preferential_policy,string,优惠政策说明
+preferential_policy_id,string,优惠政策标识
+zero_rate_id,string,零税率标识
+create_time,timestamp,记录创建时间
+create_user,string,记录创建人
+update_time,timestamp,记录更新时间
+update_user,string,记录更新人
+is_del,int,删除状态
+version,int,数据版本号
+etl_date,string,ETL处理时间

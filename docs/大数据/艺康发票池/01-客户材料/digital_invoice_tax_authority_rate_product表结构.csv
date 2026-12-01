@@ -1,0 +1,10 @@
+col_name,data_type,comment
+id,string,税率ID
+tax_percentage,"decimal(16,2)",税率
+create_time,timestamp,记录创建时间
+create_user,string,记录创建人
+update_time,timestamp,记录更新时间
+update_user,string,记录更新人
+is_del,int,删除状态
+version,int,数据版本号
+etl_date,string,ETL处理时间

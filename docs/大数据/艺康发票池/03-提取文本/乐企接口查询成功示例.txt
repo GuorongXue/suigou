@@ -1,0 +1,14 @@
+
+生产接口调用成功示例
+URL: https://***/redirect
+入参：
+{
+    "to": "/customize/getIncreInvDownApply",
+    "sydwptbh": "41a5ad2e1beb15b24bd5",
+    "gjrq":"20261016",
+     "nsrsbh": "913100006958274416",
+     "sjlx":1,
+     "fplx": "81"
+  }
+ 返回结果：
+

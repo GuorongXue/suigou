@@ -1,0 +1,151 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="iih-er" name="发票池表关系与更新策略">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="艺康发票池 · 15 表关系与更新策略（DDL 草案 v0，落位 cdp_dev.stg 暂定）" style="text;html=1;fontSize=18;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="300" y="20" width="1000" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- 区域背景 -->
+        <mxCell id="zoneA" value="① 核心业务数据区（三源 MERGE 入池）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=40;verticalAlign=top;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="600" height="640" as="geometry" />
+        </mxCell>
+        <mxCell id="zoneB" value="② 判定产出区（只增不改，可审计回放）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;opacity=40;verticalAlign=top;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="680" y="70" width="400" height="760" as="geometry" />
+        </mxCell>
+        <mxCell id="zoneC" value="③ 参考数据区（种子/人工低频维护）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;opacity=40;verticalAlign=top;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="70" width="400" height="760" as="geometry" />
+        </mxCell>
+        <mxCell id="zoneD" value="④ 运维台账区（采集过程状态，与业务数据隔离）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;opacity=40;verticalAlign=top;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="40" y="740" width="600" height="220" as="geometry" />
+        </mxCell>
+
+        <!-- 核心业务表 -->
+        <mxCell id="header" value="&lt;b&gt;iih_invoice_header 发票头&lt;/b&gt;&lt;hr&gt;&lt;u&gt;PK inv_key&lt;/u&gt;（发票号+购方税号）&lt;br&gt;附件一主信息 37 列平铺&lt;br&gt;+ 乐企状态组 5（当前态投影）&lt;br&gt;+ fpbqMap / fjysxx JSON&lt;br&gt;+ completeness 两阶段标记&lt;br&gt;+ 管理组 7（批次/指纹/来源）&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：MERGE on inv_key（record_hash 变更检测）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="180" y="110" width="320" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="item" value="&lt;b&gt;iih_invoice_item 发票明细&lt;/b&gt;&lt;hr&gt;FK inv_key + xh 行号&lt;br&gt;hwxx 16 列平铺&lt;br&gt;+ slv_num / slv_raw 税率双形态&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：按 inv_key 整票替换（删+插，幂等）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="350" width="270" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="ext" value="&lt;b&gt;iih_invoice_ext 特定业务扩展&lt;/b&gt;&lt;hr&gt;FK inv_key + tdyslx_dm + xh&lt;br&gt;ext_json 全量保留（敏感键已过滤）&lt;br&gt;+ 11 个税检判定提升列&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：按 inv_key 整票替换（删+插，幂等）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="360" y="350" width="260" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="chain" value="&lt;b&gt;iih_invoice_status_chain 状态拉链&lt;/b&gt;&lt;hr&gt;FK inv_key&lt;br&gt;fpzt/fpyt/rzzt/ycpzzt + attr_hash&lt;br&gt;start_date / end_date(9999) / is_current&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：SCD2——attr_hash 变化才闭旧链开新链；&lt;br&gt;头表只存当前态投影（PEMDM 范式）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="160" y="530" width="340" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- 判定产出表 -->
+        <mxCell id="req" value="&lt;b&gt;iih_occupy_request 占用请求（临时）&lt;/b&gt;&lt;hr&gt;request_batch_id + 票号/代码/购方税号&lt;br&gt;&lt;hr&gt;&lt;i&gt;K1 方案二大批通道：下游写入 → 调&lt;br&gt;Jobs API → 程序按 batch_id 读取&lt;br&gt;→ 处理后按保留策略清理&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="710" y="110" width="330" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="result" value="&lt;b&gt;iih_occupy_result 占用判定结果&lt;/b&gt;&lt;hr&gt;request_batch_id + inv_key&lt;br&gt;is_occupied / evidence_status / conflict_detail&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：只增不改（每轮判定追加新快照）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="710" y="300" width="330" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="hit" value="&lt;b&gt;iih_tax_check_hit 税检命中明细&lt;/b&gt;&lt;hr&gt;inv_key + rule_no(1-14) + track + flag&lt;br&gt;evidence 命中证据&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：只增不改（头表聚合标识由此派生）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="710" y="480" width="330" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="clog" value="&lt;b&gt;iih_check_log 查验结果流水&lt;/b&gt;&lt;hr&gt;inv_key + check_type + result_code(0/-1/1/2/3/4)&lt;br&gt;&lt;hr&gt;&lt;i&gt;更新：只增不改（全部码值落库可审计）&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="710" y="660" width="330" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- 参考表 -->
+        <mxCell id="rorg" value="&lt;b&gt;iih_ref_org 机构参考&lt;/b&gt;&lt;hr&gt;税号 ↔ Company Code ↔ 平台编号（14 家 1:1）" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="110" width="340" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rfplx" value="&lt;b&gt;iih_ref_fplx 票种码表&lt;/b&gt;&lt;hr&gt;乐企请求码(19) / 票面 fppzDm / T&amp;E 票种 三方对照" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="220" width="340" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rrule" value="&lt;b&gt;iih_ref_tax_rule 税检规则（14 条）&lt;/b&gt;&lt;hr&gt;规则号/校验对象/采购与T&amp;E双轨处置/启用开关&lt;br&gt;&lt;i&gt;种子=税检规则与结果码.xlsx&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="330" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="rcode" value="&lt;b&gt;iih_ref_result_code 统一结果码&lt;/b&gt;&lt;hr&gt;0/-1/1/2/3/4 + 双端处置动作" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="450" width="340" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rrate" value="&lt;b&gt;iih_ref_tax_rate 税率对照&lt;/b&gt;&lt;hr&gt;税收分类编码前缀 → 允许税率集合 + 生效区间&lt;br&gt;&lt;i&gt;待客户提供（K4）；规则 1 启用前提&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="560" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="refnote" value="更新：种子灌入 + 人工低频 MERGE；&lt;br&gt;税率表带生效区间支持规则回放" style="text;html=1;fontSize=11;fontStyle=2;align=left;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="670" width="340" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- 运维表 -->
+        <mxCell id="batch" value="&lt;b&gt;iih_ops_ingest_batch 采集批次台账&lt;/b&gt;&lt;hr&gt;税号+票种+gjrq+packageno → status/retry&lt;br&gt;&lt;i&gt;更新：按批次键 MERGE；04=empty 不重试；&lt;br&gt;断点续跑与 7 天窗口补偿依据&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="780" width="270" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="freg" value="&lt;b&gt;iih_ops_file_registry 文件登记&lt;/b&gt;&lt;hr&gt;file_sha256 识别重复投放 → parse_status/对账&lt;br&gt;&lt;i&gt;更新：按文件 sha MERGE&lt;/i&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="360" y="780" width="260" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- 行级强关联 实线 -->
+        <mxCell id="e1" value="1 : N（inv_key）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;startArrow=diamondThin;startFill=1;endArrow=open;" edge="1" parent="1" source="header" target="item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="1 : N（inv_key）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;startArrow=diamondThin;startFill=1;endArrow=open;" edge="1" parent="1" source="header" target="ext">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="1 : N 历史版本" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;startArrow=diamondThin;startFill=1;endArrow=open;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ext" target="chain">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="490" y="510" /><mxPoint x="330" y="510" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="按 batch_id 读取判定" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;endArrow=open;" edge="1" parent="1" source="req" target="result">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="N : 1（inv_key）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;endArrow=diamondThin;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.3;" edge="1" parent="1" source="result" target="header">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="N : 1（inv_key）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;endArrow=diamondThin;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.6;" edge="1" parent="1" source="hit" target="header">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="660" y="545" /><mxPoint x="660" y="224" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="N : 1（inv_key）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;endArrow=diamondThin;endFill=1;exitX=0;exitY=0.5;entryX=1;entryY=0.85;" edge="1" parent="1" source="clog" target="header">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="645" y="720" /><mxPoint x="645" y="271" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 码值查找 虚线 -->
+        <mxCell id="d1" value="购销方税号查 Entity" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;endArrow=open;exitX=1;exitY=0.15;" edge="1" parent="1" source="header" target="rorg">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="1100" y="139" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d2" value="fppzDm 票种对照" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;endArrow=open;exitX=1;exitY=0.45;" edge="1" parent="1" source="header" target="rfplx">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="560" y="60" /><mxPoint x="1100" y="60" /><mxPoint x="1100" y="260" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d3" value="分类编码×税率（规则1）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;endArrow=open;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="item" target="rrate">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="195" y="1000" /><mxPoint x="1110" y="1000" /><mxPoint x="1110" y="605" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d4" value="rule_no" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;endArrow=open;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="hit" target="rrule">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d5" value="result_code" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;endArrow=open;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="clog" target="rcode">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="1100" y="720" /><mxPoint x="1100" y="490" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 批次追溯 -->
+        <mxCell id="t1" value="etl_batch_id 追溯" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;dashPattern=1 4;endArrow=open;exitX=0.3;exitY=0;entryX=0.3;entryY=1;" edge="1" parent="1" source="batch" target="item">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" value="source_file_path 追溯" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=11;dashed=1;dashPattern=1 4;endArrow=open;exitX=0.7;exitY=0;entryX=0.7;entryY=1;" edge="1" parent="1" source="freg" target="ext">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 图例 -->
+        <mxCell id="legend" value="&lt;b&gt;图例&lt;/b&gt;&lt;hr&gt;实线◆— = 行级强关联（inv_key，逻辑外键，Delta 无强制 FK，由 MERGE 保证）&lt;br&gt;虚线 --&amp;gt; = 码值查找（join 查维，不约束写入）&lt;br&gt;点线 ···&amp;gt; = 批次/文件追溯&lt;br&gt;&lt;br&gt;&lt;b&gt;底色 = 更新模式&lt;/b&gt;：蓝=MERGE upsert ｜ 橙=整票替换（幂等） ｜ 紫=SCD2 拉链 ｜ 红=只增不改 ｜ 黄=过程状态/临时（虚框=临时表或待数据）" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=6;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="680" y="860" width="840" height="130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

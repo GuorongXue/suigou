@@ -1,0 +1,726 @@
+===== Page 1 =====
+Ecolab PE MDM主数据管理系统
+Industry Solution
+-- 主数据模型设计
+2026.06
+===== Page 2 =====
+目录
+2
+AS-IS 主数据业务理解
+MDM 主数据数据模型设计
+MDM 主数据数据分层处理设计
+01
+02
+03
+04
+05
+To-Be 主数据数据模型的MVP
+MDM 主数据数据模型 – 新增人员
+===== Page 3 =====
+3
+AS-IS 主数据相关的业务流程理解
+业务流程 业务流程理解：
+• 核心的业务流程：报价 -> 合同 ->发货 -> 提
+供服务 ->对账 ->开票 -> 收款 -> 销账 ；
+• 报价：涉及到的主数据客户Soldto、集团、价
+格、物料
+• 已有客户，直接报价（集团报价、客户报价）
+• 新客户，若报价成功以后，新客户在EBS里面申
+请客户code
+• 合同：涉及到的主数据Soldto、集团
+• 发货：涉及到的主数据Shipto。大部分业务，
+合同签订后，都会直接发货
+• 提供服务：涉及到的主数据服务门店、人员。
+针对于PE业务，提供业务服务的形式，如虫害
+消杀等
+• 对账：涉及到的主数据服务门店、soldto、
+Payer。针对于PE业务，大约90%以上都是先
+服务，再开票
+• 开票：涉及到的主数据billto
+• 收款/销账：使用的主数据包含在如上流程中
+
+===== Page 4 =====
+4
+AS-IS 主数据相关的业务流程理解
+业务流程
+ 业务流程理解：
+• 核心的业务流程：报价 -> 合同 ->发货 -> 提
+供服务 ->对账 ->开票 -> 收款 -> 销账 ；
+• 报价：涉及到的主数据客户Soldto、集团、价
+格、物料
+• 已有客户，直接报价（集团报价、客户报价）
+• 新客户，若报价成功以后，新客户在EBS里面申
+请客户code
+• 合同：涉及到的主数据Soldto、集团
+• 发货：涉及到的主数据Shipto。大部分业务，
+合同签订后，都会直接发货
+• 提供服务：涉及到的主数据服务门店、人员。
+针对于PE业务，提供业务服务的形式，如虫害
+消杀等
+• 对账：涉及到的主数据服务门店、soldto、
+Payer。针对于PE业务，大约90%以上都是先
+服务，再开票
+• 开票：涉及到的主数据billto
+• 收款/销账：使用的主数据包含在如上流程中
+===== Page 5 =====
+5
+AS-IS 客户主数据理解
+客户主数据 - 需求建议(By Nicole) 客户主数据理解：
+• 客户主数据需求：包含7个主题域Group、
+Soldto、Credit Acount、Payer、Shipto、
+Billto和服务门店Services Location；
+• 集团Group：总七层结构，国外三层，中国区
+从第四层开始使用，支持4-7层；
+• Level4：大中华区
+• Level5：有两功能：挂合同、关联价格协议
+• Level6/Level7: 目前没有任何业务功能或流程，
+多数用于分析。（比如：Soldto挂在第七层）
+• Sold-to：文档中的字段有很多跟Payer、
+Shipto有冗余，需要在后续设计中综合考虑
+• Service Location：是特指PE业务使用的，
+目前进步存在DFC，也不存在SAP
+• 注意：文档中有很多属性、分组及映射标识，
+是AI提供的建议，需要在后续设计中综合考虑
+
+===== Page 6 =====
+6
+AS-IS 人员主数据理解
+人员主数据 - 需求建议(By Bella) 人员主数据理解：
+• 首先，获取基础的人员信息：从Workday同步；
+• 每天/月末同步
+• 筛选：PE部门、Job profile
+• 然后，手工进行Org信息检查：每月的Org信
+息检查及调整
+• 最后Alignment数据更新：进行人员跟
+Soldto客户关联，获取人员名称
+
+===== Page 7 =====
+7
+AS-IS 价格主数据理解（新增）
+价格主数据 - 需求建议(By Bella) 价格主数据理解：
+• 物料价格主数据
+• DFC处理汇总后，会得到一份价格主数
+据的表，记录了集团的价格、客户的价
+格
+• 处理逻辑：关联使用Soldto Code，有
+集团价格时，关联Level 5，有客户价格，
+关联Sold to表
+• 报价的价格，之前都是不含税的，2025
+要求进行含税报价
+• 承包业务：
+• 这部分业务没有对应的物料价格，价格
+根据整体订单，进行评估，综合进行整
+体报价
+• 基础的业务流程：
+• EBS物料成本价，DFC申请价格主数据，
+获取对应客户的销售价格
+
+===== Page 8 =====
+8
+TO-BE 需要考虑的主数据使用场景
+人员主数据 - 需求建议(By Bella)
+ 主数据模型设计需要考虑的场景：
+1) 人员的code 一样（指的是Job Profile），有
+些参于计算，有些不参与计算；
+• Job Profile 一样，但是有两个 人员，那个人员
+参于计算
+• 有几种可能的情况：
+o 第三方员工，只能人为来定
+o 同一个job profile code，转正的标准、
+考核是否考过？ 有个input 属性，可以
+人为判定、或者规则设定
+o 业务需求来说，需要有个转正时间
+2) 人员区域的使用，需要重新设计及考虑
+3) 转岗问题
+4) 转团队问题
+5) 转正问题
+===== Page 9 =====
+9
+TO-BE 需要考虑的主数据使用场景
+区域主数据 - 需求建议(By Bella) 主数据模型设计需要考虑的场景：
+1) 主数据维护和更新时，需要考虑到用户提交和
+维护的主数据（如右图区域主数据）需要经过
+人工审核以后，才可以使用；
+• 区域主数据有两种可能的情况：
+o 销售人员对应的区域
+o 客户Sold to对应的区域（Sold to中包
+含人员的ID，通过ID映射到区域）
+2) 此外，除主数据的维护外，业务处理流程中，
+也包含“人工复核”的问题
+• 如：总仓拆分业务：
+• 如：销售人员对应的销售区域，需要把业绩映
+射到销售具体门店上
+
+===== Page 10 =====
+10
+AS-IS 业务调研中的问题记录
+
+===== Page 11 =====
+目录
+11
+AS-IS 主数据业务理解
+MDM 主数据数据模型设计
+MDM 主数据数据分层处理设计
+01
+02
+03
+04
+05
+To-Be 主数据数据模型的MVP
+MDM 主数据数据模型 – 新增人员
+===== Page 12 =====
+12
+MDM 主数据数据管理功能图
+
+===== Page 13 =====
+13
+MDM 主数据数据模型 – 设计指导
+概念模型设计
+总体主数据管理流程框架
+基于设计的可行性方案
+逻辑模型设计
+ 物理模型设计
+设计执行阶段过程：
+1. 概念设计 (Conceptual Design)：
+      - 识别业务需求，定义业务概念实
+体及关系
+      - 业务主题域分析及拆解
+2. 逻辑设计 (Logical Design)：
+      - 将概念模型转化为逻辑模型，确
+定设计的实体类
+      - 识别主数据
+3. 物理设计 (Physical Design)：
+     - 将逻辑模型转化为物理模型，确
+定可执行的存储方案
+     - 细化主数据属性、类型等
+===== Page 14 =====
+14
+MDM 主数据的定义
+• 唯一性：在整个企业范围内事一致的、
+标识唯一的
+• 共享性：被企业内部多个业务系统共享、
+并被频繁引用的
+• 稳定性：主数据是长期有效的、数据稳
+定，具有较长的生命周期，不随着业务
+变化而改变
+主数据：在企业内部各个业务系统共享的、具有高度业务价值的核心业务实体对象。
+唯一性 共享性
+稳定性
+主数据
+  特性
+===== Page 15 =====
+15
+MDM 主数据数据模型 – 概念模型设计
+概念模型设计：
+• 主数据模型域的划分角度，面向不同的业务，
+面相未来的管理角色
+• 客户域：
+• Group/Soldto/Payer/Shipto/Billto/S
+erviceLocation
+• 财务域：
+• CreditAccount 从原客户域中拆分
+• 增加Contract、Price
+• 基础域：
+• 增加
+Region/Department/Segment/Distri
+butor
+• 人员域：
+• Workday 员工主数据维度表（最新状
+态）
+• DFC MiniTerritory, DFC 职位管理表
+• 生产域：
+• 物料 和 服务
+
+===== Page 16 =====
+16
+MDM 主数据数据模型 – 逻辑模型设计 – 主数据识别
+主数据识别：基于主数据的特性：共享性、唯一性、稳定性对不同主数据域的数据进行分析及评估，进而确
+认主数据范围。
+特性 判断标准 备注
+共享性 符合/不符合 该数据是否在两个或两个以上的系统间共享
+唯一性 符合/不符合 该数据是否在全局视角下具备唯一性
+稳定性 符合/不符合 该数据是否是长期有效的、数据稳定，具有较长的生命
+周期，不随着业务变化而改变
+注意：主数据的特性除了以上外，仍有很多，比如完整性、有效性、准确性等。为了更加快速的进行主数据识别，优先筛选出如上属性进
+行业务对象级别和属性级别的评估。
+===== Page 17 =====
+17
+MDM 主数据数据模型 – 逻辑模型设计 – 主数据识别
+
+===== Page 18 =====
+19
+MDM 主数据数据模型 – 逻辑模型设计(New)
+
+===== Page 19 =====
+20
+MDM 主数据数据模型 – 物理模型设计
+物理模型设计：
+• 物理模型设计 – 对数据属性重新划分：
+• 基础属性：稳定，很少改变
+• 业务属性
+• 相对稳定的，则保留在对应的主
+数据中存储
+• 随着业务变化的，独立存储，在
+后续主数据分层结构中提供聚合
+• 管理属性
+• 目前，针对于DFC中已经提供的字段进行了分
+析，但是为存储在DFC中或者新增的属性，需
+要后续更新。
+
+===== Page 20 =====
+21
+MDM 主数据数据模型 – 物理模型设计
+注意：详细的物理设计初版，参见Excel: PE_MDM主数据_数据模型设计_V1.0.xlsx
+===== Page 21 =====
+22
+MDM 主数据数据模型 – 物理模型设计 – 主数据编码讨论
+主数据编码规范：需要遵循唯一性、永久性、可扩展性、一致性的原则，常见的编码方式有顺序码、层次码、组
+合码等。
+主数据 原编码方式 编码描述 示例 未来建议
+集团Group 组合码
+50+前缀
+EBS系统生成
+508803884 (维他奶)
+针对于已有编码Code的业务，继续沿用，
+无变化。
+新增的主数据表推荐方式（代理主键： 
++ 业务主键）：
+A. 代理主键：使用GUID作为系统内部
+的唯一标识，全局唯一性强
+B. 业务主键：新增主数据表，使用“组
+合码”的方式
+   - 单独的编码表记录编码方式
+   - 每个业务表的组合规则基于业务设定
+客户Soldto/Payer/Billto/shipto 组合码
+50+前缀
+EBS系统生成
+509112580（H world）
+人员Workday 顺序码 00+前缀 00126356
+新增：合同Contract/ 区域Region NA
+===== Page 22 =====
+目录
+23
+AS-IS 主数据业务理解
+MDM 主数据数据模型设计
+MDM 主数据数据分层处理设计
+01
+02
+03
+04
+05
+To-Be 主数据数据模型的MVP
+MDM 主数据数据模型 – 新增人员
+===== Page 23 =====
+24
+MDM 主数据数据模型 – 分层结构设计
+Data Sources
+HK ERP
+手工数据
+ACCPAC
+DFC
+EBS
+EDM
+System x
+Azure Blob
+Workspace 2
+Ingestion Processing and Calculation
+Azure Data Lake Storage Gen2
+RAW Prepared Zone Curated ZoneTemp Zone
+Database:
+DWD
+Database:
+DWS
+Ecolab MDM Core Zone
+Database:
+CSTG
+Database:
+STG
+Keep long 
+historical data
+Archive Zone
+Business Zone
+Data Format:
+CSV, TXT, JSON, PARQUET
+Data Format:
+Azure Databricks 
+DELTA TABLE
+Data Format:
+Azure Databricks DELTA TABLE
+Data Format:
+CSV, TXT, JSON, 
+PARQUET
+Data Format:
+CSV, TXT, JSON, 
+PARQUET
+Azure Data Lake Storage Gen 2
+Workspace 1
+Workspace 3
+Data Format:
+Azure Databricks 
+DELTA TABLE
+Database:
+ADS
+Landing 
+Zone
+===== Page 24 =====
+25
+MDM 主数据数据模型 – 分层结构设计
+数据区域 功能描述 格式 存储 Azure组件
+Landing Zone 数据接入层，当其他系统采用PUSH的方式推送数据时，数据存储于该层 csv, txt, parquet, etc. Azure Blob Storage
+RAW Zone 数据接入层，当采用PULL的方式拉取数据时，数据存储于该层 csv, txt, parquet, etc. Azure Blob Storage
+Prepared Zone – STG 数据准备层，数据将以结构化形式呈现。数据将以增量形式存储。 Delta ADLS Gen2 Azure Databricks
+Prepared Zone - CSTG
+数据准备层，数据将以结构化形式呈现，并进行初
+步的数据质量清洗（如删除重复行）数据将以增量
+形式存储，作为其输出结果。
+Delta ADLS Gen2 Azure Databricks
+Curated Zone - DWD DWD 模型层，该层构建标准化的主数据输出。 Delta ADLS Gen2 Azure Databricks
+Curated Zone – DWS DWS 聚合层输出层，针对于主数据不同的业务属性进行筛选，并输出。 Delta ADLS Gen2 Azure Databricks
+Curated Zone - ADS 针对于MDM可选
+===== Page 25 =====
+26
+MDM 主数据数据模型 – 分层结构设计 – 版本设计
+历史记录追踪现存记录
+Group Key
+Group Code
+Group_attr_xxx
+Start date
+End date
+Is current
+Update Time
+新增记录
+Group new code
+Group_attr_xxxx
+字段 说明 备注
+Group Key 主键，GUID
+Group Code 业务Code，50+xxxxxx
+Group_Attr_xxxx 业务属性字段
+Start date 有效开始时间 初始开始时间为1900-01-01
+End date 有效结束时间 9999-12-31表示当前有效
+Is current 是否当前版本 Y/N
+Update Time 技术更新时间 精确到毫秒
+Merge
+版本设计：
+• 主数据每个表在CSTG层记录所有变更历史
+• 采用“拉链表”的方式，进行历史记录追踪
+• 通过Start date，End date构造“一条
+拉链”，每次变更，就在后面接一节拉
+链，同时更新Is Current 和Update 
+Time
+• 没有变化的记录，默认Start Date = 
+1900-01-01 ，且 End date = 9999-
+12-31
+• DWD层存储Is Current = Y 的最新记录（同
+时End date = 9999-12-31）。
+===== Page 26 =====
+27
+MDM 主数据数据模型 – 分层结构设计 – 版本设计
+历史记录追踪
+现存记录
+新增记录
+Merge
+版本设计举例：
+• 现存记录：DWD层级的记录表中GroupCode 
+= ‘huarun’的Group_level 为2，为状态
+• 新增变化：2026-1-10号，连续两次huarun的
+Group_level变更，一次变更为3，一次变更为
+5
+• 拉链规则：
+• 同一业务键在同一 LoadDate 仅取“当
+日最后一次”，按照
+LoadTime/ImportNumber 最大者为
+有效版本
+• 计算 AttrHash （可以扩展为多个字段）
+以判定是否变化
+• 最新状态：
+• CSTG层，记录所有拉链历史
+• DWD层，记录最新的状态
+
+===== Page 27 =====
+28
+MDM 主数据数据模型 – UI数据管理操作定义
+基础的管理流程：申请 -> 维护 -> 
+审批 -> 发布
+• 申请管理：主数据申请提交由业务专家
+进行审批，确认是否可以作为有效数据。
+申请过程中能根据已定义的数据约束规
+则自动进行数据清理，提供相似主数据
+供用户参考
+• 维护管理：主数据通过UI Portal在线维
+护（包括修改、删除等操作），提交为
+维护PR申请，维护过程中能根据已定义
+的数据约束规则自动进行数据清理，提
+供相似主数据供用户参考
+• 审批管理：主数据在线审批，审批人接
+收到申请要求后，在UI Portal中根据提
+交的数据结合数据约束规则进行稽核，
+页面也提供相似主数据，供业务专家参
+考
+• 发布管理：根据配置管理中定义的发布
+规则，提供自动或者手动的发布操作
+===== Page 28 =====
+29
+MDM 主数据数据模型 – UI数据管理操作流程
+申请/维护处理逻辑：
+A) 用户提交主数据申请/维护：
+• 前端即时效验，需要根据既定规则即时效验输
+入数据的准备性，比如输入类型、长度、或业
+务规则等；
+B) 提交变更申请(PR)：
+• 提交的每次变更内容将录入系统的缓存区STG，
+记录生效状态Flag = 0 （不生效）
+• 并进行自动化数据质量稽核，基于已经录入的
+未生效数据，进行快速的质量规则效验，若修
+改数据出现业务上的质量问题，及时驳回。
+（驳回的方式将结合UI设计进行定义，比如生
+效状态Flag = 2，记录为无效）
+C) 人工审核：
+• 提交至缓存区STG的数据，结合UI进行
+人工审核，审核通过后，设置生效状态
+Flag=1（生效），生效后，将数据加载
+至CSTG层
+C) 最终发布：
+• 提交到CSTG层的数据，最后发布（合
+并）到DWD层，供业务使用
+
+===== Page 29 =====
+30
+MDM 主数据数据模型 – UI数据管理操作流程
+分层结构处理逻辑：
+• RAW/STG：
+• 记录每一次申请/维护的记录，必要传
+入字段：业务代码、修订时间、变更的
+属性值
+• STG层设计中，记录生效状态的Flag，
+默认为0（不生效）
+• 当人工审核通过时，生效状态更新为1
+（生效）
+• CSTG：人工审批通过后，根据拉链的规则，
+记录最新的更改状态，所有的变更历史均记录
+在CSTG层
+• DWD：
+• 存储Is Current = Y 的最新记录（同时
+End date = 9999-12-31）
+
+===== Page 30 =====
+目录
+32
+AS-IS 主数据业务理解
+MDM 主数据数据模型设计
+MDM 主数据数据分层处理设计
+01
+02
+03
+04
+05
+To-Be 主数据数据模型的MVP
+MDM 主数据数据模型 – 新增人员
+===== Page 31 =====
+33
+TOBE 主数据数据模型 – MVP执行
+MVP阶段的功能演示包含三个部分：
+1. 主数据物理模型定义演示
+      - 清理无效字段（Bella、Nicole协助）
+      - 根据已有的数据字典进行数据属性整理
+      - 基于Nicole 提供的主数据html V2版本的，结合数据业务属性，进行分组优化
+2. 主数据分层结构定义Demo：
+      - 针对于STG层、CSTG层、DWD层定义每次数据结构属性
+      - 定义每次功能应用
+3. 主数据Process流程功能演示：
+     - 演示数据Process处理功能
+===== Page 32 =====
+34
+TOBE 主数据数据模型 – MVP执行 -主数据分层结构定义
+数据区域 功能描述 format RAW to STG STG to CSTG CSTG to DWD
+Landing Zone
+数据接入层，当其他系统采用
+PUSH的方式推送数据时，数据存
+储于该层
+csv, txt, 
+parquet, etc.
+RAW Zone 数据接入层，当采用PULL的方式拉取数据时，数据存储于该层 csv, txt, parquet, etc. • 命名方式 stg.mdm_xxxxxx
+• 将原始的文件，按原来字段属性
+导入到STG层
+• 记录导入的批次ID、导入时间、
+导入人员、导入的对应文件名称
+Prepared Zone –
+STG
+数据准备层，数据将以结构化形式
+呈现。数据将以增量形式存储。 Delta • 命名方式 cstg.mdm_xxxxxx
+• Cstg层记录每次变更的版本记录，
+可以通过hash对比实现
+• Cstg层可以引入质量稽核功能Prepared Zone -
+CSTG
+数据准备层，数据将以结构化形式
+呈现，并进行初步的数据质量清洗
+（如删除重复行）数据将以增量形
+式存储，作为其输出结果。
+Delta
+• 命名方式 dwd.dim_mdm_xxxxxx
+• DWD为主数据标准模型层，一般存储
+为主数据最新版本（Current Version）
+• 若有个别业务需要All version版本，也
+可在DWD层存储（后缀分布为
+_currentversion 和_allversion）
+• 若个别业务有字段展现上的特殊过滤，
+请结合DWS层使用
+Curated Zone -
+DWD
+DWD 模型层，该层构建标准化的
+主数据输出。 Delta
+Curated Zone –
+DWS
+DWS 聚合层输出层，针对于主数
+据不同的业务属性进行筛选，并输
+出。
+Delta
+Curated Zone - ADS 针对于MDM可选
+===== Page 33 =====
+35
+TOBE 主数据数据模型 – MVP执行 -Process流程功能演示
+RAW to STG STG to CSTG CSTG to DWD
+Copy into加载策略
+ Merge，
+需要做版本对比
+Merge，
+默认CurrentVersion
+层级属性
+详细参见MDM Demo模型的示例代码路径： /Workspace/Users/tim.lian@ecolabcn.partner.onmschina.cn/mdm_mvp_ddl_v2
+===== Page 34 =====
+目录
+36
+AS-IS 主数据业务理解
+MDM 主数据数据模型设计
+MDM 主数据数据分层处理设计
+01
+02
+03
+04
+05
+To-Be 主数据数据模型的MVP
+MDM 主数据数据模型 – 新增人员
+===== Page 35 =====
+37
+MDM 主数据数据模型 – 概念模型设计
+概念模型设计：
+• 主数据模型域的划分角度，面向不同的业务，
+面相未来的管理角色
+• 客户域：
+• Group/Soldto/Payer/Shipto/Billto/S
+erviceLocation
+• 财务域：
+• CreditAccount 从原客户域中拆分
+• 增加Contract、Price
+• 基础域：
+• 增加
+Region/Department/Segment/Distri
+butor
+• 人员域：
+• Workday 员工主数据维度表（最新状
+态）
+• DFC MiniTerritory, DFC 职位管理表
+• 生产域：
+• 物料 和 服务
+
+===== Page 36 =====
+38
+MDM 主数据数据模型 – 物理模型设计
+物理模型设计 – 新增人员：
+• 人员主数据模型对象
+• Workday, 人员主数据基础表，记录员工主数
+据的最新状态 。接入后可记录为
+stg.mdm_workday
+• miniTerritory，DFC 销售区域、销售组织等服
+务系统的人员相关信息。接入后可记录为
+stg.mdm_dfc_miniterritory
+• dfc_position，职位管理表，记录报价系统的人
+员职位相关信息。接入后可记录
+stg.mdm_dfc_position
+• 集团客户Soldto与职位关系桥表，承载
+人岗客链路关联表： 
+stg.mdm_dfc_position_soldto_relati
+on
+• 人员主数据模型的连接关系
+• 服务关系链：SoldTo.dfc_mini_territoryid → 
+MiniTerritory.dfc_name → 
+MiniTerritory.dfc_workdayid → 
+Workday.Employee_ID
+• 报价关系链：SoldTo.dfc_ebs_payerid → 
+position_soldto_relation.dfc_ebs_payerid → 
+position.dfc_code → 
+position.dfc_workdayid → 
+Workday.Employee_ID
+
+===== Page 37 =====
+39
+MDM 主数据数据模型 – 物理模型设计 – 人员与客户关系
+客户Sold-to与人员的关联模型上，有两条业务链条
+1. 服务关系链：Sold-to  -> MiniTerritory -> Workday
+• MiniTerritory记录了人在EBS系统的职位、区域等人员相关的信息
+• MiniTerritory跟客户Sold-to关联逻辑：SoldTo.dfc_mini_territoryid → 
+MiniTerritory.dfc_name
+• 此外该表也记录了Workdayid用于连接Workday获取更多的人员基础信息
+MiniTerritory.dfc_workdayid → Workday.Employee_ID
+• 汇总：SoldTo.dfc_mini_territoryid → MiniTerritory.dfc_name → 
+MiniTerritory.dfc_workdayid → Workday.Employee_ID
+2. 报价关系链： Sold-to  -> 关联表 -> Workday
+• Workday记录了人员的基础属性信息
+• Wokday跟客户Sold-to关联逻辑，是通过关联表实现的
+• 汇总：SoldTo.dfc_ebs_payerid → position_soldto_relation.dfc_ebs_payerid 
+→ position.dfc_code → position.dfc_workdayid → Workday.Employee_ID
+3. 从业务实现的角度商讨确认，针对于人员主数据设计，目前不需要合并各个不同的系统
+所记录的人员信息。若未来有其他人员系统的关系链接，则围绕着Sold-to和workday
+进行扩展
+
+===== Page 38 =====
+40
+MDM 主数据数据模型 – 物理模型设计 – 新增职位组织结构表
+新增职位组织结构表（Position Org），创建背景：业务分析需要通过人员查到到对应的上层组织结构。
+1. 基于 dfc_position（DFC 职位管理表）的样例数据，目前数据有两个维度： 职位Job 
+与 人员岗位Position
+• dfc_name是一个复合编码，包含了「部门 / 子业务线 / 职位 / 区域 / 序号」
+• 基于样例数据的解读，Position Org归类 推测可以分为五个Level级别 （见右图）
+• 但由于是样例数据的解决，实际跟Nicole沟通后，Position Org会有差异，所以
+建议该职位组织结构表，需要根据公司实际的业务划分进行第一次初始化，需要
+业务/HR同事协助。
+2. Position Org表的结构建议 见右图
+3. dfc_position与新增的Position Org表关联，关联逻辑是 N:1 
+• 方法一：原表dfc_position 的dfc_code 是从SAP产出的，若要保持后续关联逻辑
+简单，可以在Position Org 中将position_code维护为dfc_code。（前提条件是
+dfc_code 与 position_code 可以一一映射，但是推测可能不能直接使用）
+• 方法二：派生新的Position_code，并在DWD层时候维护在dfc_position表中。
+派生的方法可以采用dfc_name进行截图，比如dfc_name = 「部门 / 子业务线 
+/ 职位 / 区域 / 序号」,position_code = 「部门 / 子业务线 / 职位 / 区域 」(待开
+发阶段验证)
+4. 如上是职位Position Org的定义，关于具体到每个岗位人员的Org需要在业务使用过程
+中处理。
+
+===== Page 39 =====
+41
+MDM 主数据数据模型 – 物理模型设计 – 区域表
+新增区域主数据表，创建背景：目前的管理区域维护在Soldto表中，但是在执行数据分析，如管理人员 -> 
+区域 -> soldto业务的时候，存在问题。所以新增的mdm_Region表有如下设计说明：
+1. 新增的mdm_region，该表为一张
+同时承载“地理行政坐标”与“销
+售/服务商务坐标”的Region统一
+主数据
+2. 设定region_key 为主键，
+region_type 分为 ADMIN（行政）
+/BUSINESS （商务）
+3. 具体结构参考右图
+
+===== Page 40 =====
+42
+MDM 主数据数据模型 – 物理模型设计 – 区域表
+新增区域主数据表，创建背景：目前的管理区域维护在Soldto表中，但是在执行数据分析，如管理人员 -> 
+区域 -> soldto业务的时候，存在问题。所以新增的mdm_Region表有如下设计说明：
+1. Region包含行政区域信息
+• 行政区域信息，采用中国国标行政区划 GB/T 2260，国 → 省 → 市（最小粒度到
+地级市），需要全量重建，后续由IT管理员维护，重建参考见右图
+• 目前的Soldto/billto/shipto出现的行政区域数据需要结合新创建的行政区域数据
+进行回填/更新，待后续开发验证
+2. Region包含商务区域信息
+• 商务区域信息，主要参考dfc_miniterritory，采用的主体结构是：销售组织 → 商
+务大区 → Mini Territory，后续需要在ETL过程中进行维护和更新。
+• 更新策略建议，采用按 ETL 批次（etl_date）增量 MERGE；以
+mini_territory_code 为业务键去重，按最新 修改时间取主记录。

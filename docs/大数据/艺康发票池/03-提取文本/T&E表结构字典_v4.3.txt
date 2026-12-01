@@ -1,0 +1,134 @@
+=== Sheet: 0-表清单 dims=A1:D6 max_row=6 max_col=4
+序号 | 表名 | 中文名 | 说明
+1 | r_report_header | 报销单表头 | PDF表头+金额汇总；report_header_id为UUID主键，report_id为业务字段不加约束
+2 | r_report_item | 费用明细行 | PDF费用明细行；分摊/参会人/备注降级为3个字符串字段；FK report_header_id
+3 | r_invoice | 发票 | 发票结构化数据（类型区分宽表）；FK report_header_id；来源页码/OCR字段内联
+4 | r_support_attachment | 支持性附件 | 酒店账单/支付凭证/行程单等；FK report_header_id必填，invoice_id可空配对
+5 | r_invoice_report_item_match | 发票-费用匹配 | 1票多费/多票1费的多对多映射；FK invoice_id + report_item_id
+=== Sheet: 1-r_report_header dims=A1:H28 max_row=28 max_col=8
+序号 | 字段名（中） | 字段名（EN） | 数据类型 | 必填 | 说明/业务含义 | 示例值 | 主键/外键
+1 | 报销单表头主键 | report_header_id | STRING | 是 | UUID，uuid()生成，系统内部主键 | 550e8400-e29b-41d4-a716-446655440000 | PK
+2 | 报销单编号 | report_id | VARCHAR(64) | 是 | Concur/PDF报销单编号（=PDF文件名）；业务字段，不加唯一约束，允许重复入库支持更新 | 48D32A4B9720404C92E4 | 
+3 | 报销单名称 | report_name | STRING | 是 | PDF表头 | 2026年5月费用报销 | 
+4 | 员工姓名 | employee_name | STRING | 是 | PDF表头 | Zhu Boming | 
+5 | 员工编号 | employee_id | VARCHAR(32) | 是 | PDF表头 | 20393078 | 
+6 | 政策 | policy | STRING | 否 | PDF表头 | CN Combined Policy | 
+7 | 商务用途 | business_purpose | STRING | 否 | PDF表头 | 出差报销 | 
+8 | 报销单日期 | report_date | DATE | 是 | PDF表头 | 2026-05-14 | 
+9 | 审批状态 | approval_status | STRING | 是 | PDF表头原始文本；取值见状态字典 | 已审批 | 
+10 | 付款状态 | payment_status | STRING | 是 | PDF表头原始文本；取值见状态字典 | 已安排付款 | 
+11 | 货币 | currency | STRING | 是 | PDF表头原始文本 | 中国，人民币元 | 
+12 | 报销单总金额 | report_total | DECIMAL(18,2) | 是 | PDF汇总段 | 848.60 | 
+13 | 私人费用 | personal_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+14 | 申报总金额 | claimed_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+15 | 审批金额 | approved_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+16 | 员工金额 | employee_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+17 | 公司卡金额 | corp_card_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+18 | 公司支付总金额 | corp_payment_total | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+19 | 公司支付金额 | corp_payment_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+20 | 公司卡消费的私人费用金额 | corp_card_personal | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+21 | 个人垫付总金额 | personal_paid_total | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+22 | 签收状态 | receipt_status | INT | 是 | 签收状态；0-待确认，1-待签收，2-已签收，3-签收失败，4-无需签收；结构化数据入库后默认0待确认，由其他系统执行签收动作后更新；取值见状态字典 | 0 | 
+23 | 签收人 | receipt_user | STRING | 否 | 签收操作人姓名；签收状态为1-已签收时填写 |  | 
+24 | 签收时间 | receipt_time | TIMESTAMP | 否 | 签收操作时间 |  | 
+25 | 无需签收原因 | no_receipt_reason | STRING | 否 | 无需签收原因；当签收状态为4无需签收时记录原因 |  | 
+26 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+27 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+=== Sheet: 2-r_report_item dims=A1:H18 max_row=18 max_col=8
+序号 | 字段名（中） | 字段名（EN） | 数据类型 | 必填 | 说明/业务含义 | 示例值 | 主键/外键
+1 | 费用明细主键 | report_item_id | STRING | 是 | UUID，uuid()生成 | 660e8400-... | PK
+2 | 报销单表头主键 | report_header_id | STRING | 是 | 外键→r_report_header.report_header_id | 550e8400-... | FK → r_report_header.report_header_id
+3 | 行序号 | line_no | INT | 是 | PDF内行顺序，从1开始 | 1 | 
+4 | 付款日期 | transaction_date | DATE | 是 | PDF费用明细行 | 2026-05-13 | 
+5 | 费用类别 | expense_type | STRING | 是 | PDF列Expense Type，如火车/晚餐/出租车 | 火车 | 
+6 | 费用用途 | business_purpose | STRING | 否 | PDF列Business Purpose | 出差报销 | 
+7 | 商户名称 | merchant_name | STRING | 否 | PDF列商户名称 | 中国铁路 | 
+8 | 供应商名字 | vendor_name | STRING | 否 | PDF列供应商名字 |  | 
+9 | 城市 | city | STRING | 否 | PDF列城市 | 北京 | 
+10 | 付款类型 | payment_type | STRING | 否 | Out of Pocket/Company Card；取值见状态字典 | Out of Pocket | 
+11 | 外币金额 | foreign_amount | DECIMAL(18,2) | 否 | PDF列外币金额 |  | 
+12 | 金额 | amount | DECIMAL(18,2) | 是 | PDF列金额（本币） | 371.00 | 
+13 | 分摊 | allocation | STRING | 否 | PDF分摊段原始文本，多条分摊拼成一个字符串 | 100.00% (CNY 21.50) CN10-CN10601410 | 
+14 | 参会人 | attendees | STRING | 否 | PDF Attendees段原始文本，多人拼成一个字符串 | Hongwei Ma, Account Manager, (CHN) Nalco; Qiwei Zhang, Manager, TPCC | 
+15 | 备注 | comment | STRING | 否 | PDF Comment段原始文本，含作者+日期+内容 | Chang Randi (2026-04-30): 实验室恒温恒湿门牌 | 
+16 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+17 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+=== Sheet: 3-r_invoice dims=A1:H89 max_row=89 max_col=8
+序号 | 字段名（中） | 字段名（EN） | 数据类型 | 必填 | 说明/业务含义 | 示例值 | 主键/外键
+1 | 发票主键 | invoice_id | STRING | 是 | UUID，uuid()生成 | bb0e8400-... | PK
+2 | 报销单表头主键 | report_header_id | STRING | 是 | 外键→r_report_header.report_header_id | 550e8400-... | FK → r_report_header.report_header_id
+3 | 发票票种 | invoice_type | STRING | 是 | OCR识别票种 | 电子发票（铁路电子客票） | 
+4 | 票据大类 | invoice_category | STRING | 是 | 增值税电子/增值税纸质/非增值税；取值见状态字典 | 增值税电子发票 | 
+5 | 是否电子发票 | is_electronic | BOOLEAN | 否 | 是否电子发票；true=电子发票，false=非电子发票 |  | 
+6 | 发票唯一键 | invoice_unique_key | VARCHAR(64) | 否 | 发票代码+发票号码；数电票可仅用号码。查重用，DB不加唯一约束 | 26119121152003628786 | 
+7 | 发票号码 | invoice_number | VARCHAR(32) | 是 | 8位传统票或20位数电票 | 26119121152003628786 | 
+8 | 发票代码 | invoice_code | VARCHAR(32) | 否 | 传统票11/12位；数电票为空 |  | 
+9 | 开票日期 | invoice_date | DATE | 是 | 发票票面开票日期 | 2026-05-14 | 
+10 | 购买方名称 | buyer_name | STRING | 否 | 抬头校验 | 艺康（中国）投资有限公司北京分公司 | 
+11 | 购买方税号 | buyer_tax_id | VARCHAR(32) | 否 | 统一社会信用代码/纳税人识别号 | 91110105562060187F | 
+12 | 销售方名称 | seller_name | STRING | 否 | 与费用行商户名匹配 | 北京市地铁运营有限公司 | 
+13 | 销售方税号 | seller_tax_id | VARCHAR(32) | 否 | 统一社会信用代码/纳税人识别号 | 91110000744706305W | 
+14 | 项目/货物名称 | item_name | STRING | 否 | 项目名称/货物或应税劳务名称 | *运输服务*乘车费 | 
+15 | 规格型号 | specification_model | STRING | 否 | 商品明细 |  | 
+16 | 单位 | unit | STRING | 否 | 商品明细 |  | 
+17 | 数量 | quantity | DECIMAL(18,4) | 否 | 商品明细 | 1 | 
+18 | 单价 | unit_price | DECIMAL(18,6) | 否 | 商品明细 | 9.710000 | 
+19 | 金额（不含税） | amount_excluding_tax | DECIMAL(18,2) | 否 | 商品明细金额 | 9.71 | 
+20 | 税率/征收率 | tax_rate | STRING | 否 | 原始文本如1%/3%/6%/9%/免税 | 3% | 
+21 | 税额 | tax_amount | DECIMAL(18,2) | 否 | 商品明细税额 | 0.29 | 
+22 | 合计金额 | subtotal_amount | DECIMAL(18,2) | 否 | 票面合计金额 | 9.71 | 
+23 | 合计税额 | subtotal_tax_amount | DECIMAL(18,2) | 否 | 票面合计税额 | 0.29 | 
+24 | 价税合计（小写） | total_amount | DECIMAL(18,2) | 是 | 与费用行金额匹配核心字段 | 10.00 | 
+25 | 价税合计（大写） | total_amount_cn | STRING | 否 | 价税合计大写 | 壹拾圆整 | 
+26 | 备注 | remarks | STRING | 否 | 发票备注栏 |  | 
+27 | 收款人 | payee | STRING | 否 | 增值税发票票面 | 王玉霞 | 
+28 | 复核 | reviewer | STRING | 否 | 增值税发票票面 | 王秀娟 | 
+29 | 开票人 | drawer | STRING | 否 | 增值税发票票面 | 韩湘 | 
+... (truncated)
+=== Sheet: 4-r_support_attachment dims=A1:H12 max_row=12 max_col=8
+序号 | 字段名（中） | 字段名（EN） | 数据类型 | 必填 | 说明/业务含义 | 示例值 | 主键/外键
+1 | 支持性附件主键 | support_attachment_id | STRING | 是 | UUID，uuid()生成 | aa0e8400-... | PK
+2 | 报销单表头主键 | report_header_id | STRING | 是 | 外键→r_report_header.report_header_id（附件一定属于某张报销单，必填保底） | 550e8400-... | FK → r_report_header.report_header_id
+3 | 发票主键 | invoice_id | STRING | 否 | 外键→r_invoice.invoice_id；可空。与发票成对时填（如酒店账单↔酒店发票），无对应发票时留空 | bb0e8400-... | FK → r_invoice.invoice_id
+4 | 附件类型 | doc_type | STRING | 是 | 酒店账单/支付凭证/行程单/过路费凭证/审批件/其他；取值见状态字典 | 酒店账单 | 
+5 | 来源页码 | source_page | INT | 否 | 该附件在PDF中的页码 | 6 | 
+6 | 文件引用 | file_ref | STRING | 否 | 原始文件/页面存储路径 | /concur/pdf/.../page6 | 
+7 | OCR状态 | ocr_status | STRING | 否 | 未解析/已解析/解析失败；取值见状态字典 | 已解析 | 
+8 | OCR置信度 | ocr_confidence | DECIMAL(5,2) | 否 | 附件整体OCR置信度 | 95.00 | 
+9 | 内容 | content | STRING | 否 | 支持性附件OCR结构化内容原始文本，多条拼成字符串 | 酒店名称:Sheraton;入住:2026-06-17;离店:2026-06-18;房费:CNY 675.81 | 
+10 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+11 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+=== Sheet: 5-r_invoice_report_item_match dims=A1:H10 max_row=10 max_col=8
+序号 | 字段名（中） | 字段名（EN） | 数据类型 | 必填 | 说明/业务含义 | 示例值 | 主键/外键
+1 | 匹配主键 | invoice_report_item_match_id | STRING | 是 | UUID，uuid()生成 | cc0e8400-... | PK
+2 | 发票主键 | invoice_id | STRING | 是 | 外键→r_invoice.invoice_id | bb0e8400-... | FK → r_invoice.invoice_id
+3 | 费用明细主键 | report_item_id | STRING | 是 | 外键→r_report_item.report_item_id | 660e8400-... | FK → r_report_item.report_item_id
+4 | 匹配类型 | match_type | STRING | 否 | 1票1费/多票1费/1票多费；取值见状态字典。1票多费时一张发票对应多条匹配记录 | 1票1费 | 
+5 | 匹配金额 | matched_amount | DECIMAL(18,2) | 否 | 该匹配关系下分摊到该费用行的金额 | 371.00 | 
+6 | 匹配分数 | match_score | DECIMAL(5,2) | 否 | 匹配置信度0-100 | 98.50 | 
+7 | 匹配状态 | match_status | STRING | 否 | 已匹配/部分匹配/未匹配/人工确认；取值见状态字典 | 已匹配 | 
+8 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+9 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+=== Sheet: 6-主外键关系 dims=A1:G7 max_row=7 max_col=7
+序号 | 父表 | 父字段 | 子表 | 子字段 | 关系 | 说明
+1 | r_report_header | report_header_id | r_report_item | report_header_id | 1:N | 一张报销单含多条费用明细
+2 | r_report_header | report_header_id | r_invoice | report_header_id | 1:N | 一张报销单含多张发票
+3 | r_report_header | report_header_id | r_support_attachment | report_header_id | 1:N | 一张报销单含多个支持性附件
+4 | r_invoice | invoice_id | r_support_attachment | invoice_id | 1:N | 可选；一个发票可关联多个支持性附件，invoice_id可空
+5 | r_invoice | invoice_id | r_invoice_report_item_match | invoice_id | 1:N | 一张发票可匹配多条费用行（1票多费）
+6 | r_report_item | report_item_id | r_invoice_report_item_match | report_item_id | 1:N | 一条费用行可匹配多张发票（多票1费）
+=== Sheet: 7-状态字典 dims=A1:G14 max_row=14 max_col=7
+序号 | 表名 | 字段名(EN) | 字段中文名 | 数据类型 | 取值说明 | 样例值
+1 | r_report_header | approval_status | 审批状态 | STRING | PDF原始文本：已审批 / 已审批并在审计审核中 / 已退回(拒绝) / 未提交 | 已审批
+2 | r_report_header | payment_status | 付款状态 | STRING | PDF原始文本：已安排付款 / 报销额未支付 / 已付款 / 付款失败 | 已安排付款
+3 | r_report_header | currency | 货币 | STRING | PDF原始文本，如 中国，人民币元 / CNY | 中国，人民币元
+4 | r_report_item | payment_type | 付款类型 | STRING | Out of Pocket(个人垫付) / Company Card(公司卡) | Out of Pocket
+5 | r_invoice | invoice_category | 票据大类 | STRING | 增值税电子发票 / 增值税纸质发票 / 非增值税票据 | 增值税电子发票
+6 | r_invoice | transport_type | 交通工具类型 | STRING | 火车 / 飞机 / 出租车 / 船舶 / 公共交通 / 汽车 / 长途汽车 | 火车
+7 | r_invoice | domestic_international_flag | 国内国际标识 | STRING | 国内 / 国际 | 国内
+8 | r_invoice | ocr_status | OCR状态 | STRING | 未解析 / 解析中 / 已解析 / 部分解析 / 解析失败 | 已解析
+9 | r_support_attachment | doc_type | 附件类型 | STRING | 酒店账单 / 支付凭证 / 行程单 / 过路费凭证 / 审批件 / 其他 | 酒店账单
+10 | r_support_attachment | ocr_status | OCR状态 | STRING | 未解析 / 解析中 / 已解析 / 部分解析 / 解析失败 | 已解析
+11 | r_invoice_report_item_match | match_type | 匹配类型 | STRING | 1票1费 / 多票1费 / 1票多费 | 1票1费
+12 | r_invoice_report_item_match | match_status | 匹配状态 | STRING | 已匹配 / 部分匹配 / 未匹配 / 人工确认 | 已匹配
+13 | r_report_header | receipt_status | 签收状态 | INT | 0-待确认 / 1-待签收 / 2-已签收 / 3-签收失败 / 4-无需签收 | 0

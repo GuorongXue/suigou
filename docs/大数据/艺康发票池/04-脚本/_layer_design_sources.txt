@@ -1,0 +1,200 @@
+【历史Excel导入文档】页签: ['01-开发说明', '02-文件结构', '03-STG字段-iih_stg_excel_record', '04-文件台账-iih_ops_excel_file', '05-敏感过滤口径', '06-CSTG表与映射', '06b-同票归并规则', '07-WF-D规格与任务']
+
+==== [03-STG字段-iih_stg_excel_record] 16x7 ====
+# | 字段 | 类型 | 可空 | 来源 | 取数/生成方式 | 含义与操作
+1 | source_record_id | STRING | N | 程序生成 | f"EXC:{文件hash8}:{sheet名}:{行号}" | 幂等键；文件/Sheet/行三级定位，重导 MERGE 覆盖
+2 | file_name | STRING | N | 文件系统 | os.path.basename | 来源文件名，对账用
+3 | file_hash | STRING | N | 程序生成 | 文件内容 sha256 | 文件级变更检测；同名不同内容可识别
+4 | sheet_name | STRING | N | 读取 | 原 Sheet 名（含期间后缀） | 原始定位
+5 | sheet_type | STRING | N | 程序推导 | 去期间后缀归一：汇总/基础/建筑/不动产/旅客运输/货运/航空/铁路/通行费 | 决定 payload 解析分支，跨期间统一处理
+6 | row_no | INT | N | 程序生成 | Sheet 内数据行号（表头后从 1 起） | 定位与对账
+7 | invoice_no_digital | STRING | Y | 列[数电发票号码] | 按实际表头名取列 | 同票跨 Sheet 关联主键（数电票）
+8 | fpdm | STRING | Y | 列[发票代码] | 按表头名取列 | 传统票联合键之一
+9 | fphm | STRING | Y | 列[发票号码] | 按表头名取列 | 传统票联合键之二；与数电号码二选一非空
+10 | safe_payload | STRING(JSON) | N | 整行 | 整行按表头名转 dict → 中文列敏感过滤 → json.dumps(ensure_ascii=False, sort_keys) | 行级全字段保留（含特有列）；过滤口径见 05 页签
+11 | payload_hash | STRING | N | 程序生成 | sha256(safe_payload) | 行级变更检测
+12 | ingest_batch_id | STRING | N | 程序生成 | f"WFD-{日期}-{uuid8位}" | 批次号
+13 | received_at | TIMESTAMP | N | 程序生成 | datetime.now(UTC) | 入库时间
+14 | record_status | STRING | N | 程序生成 | 敏感值形态命中→REVIEW，否则 READY | 同乐企口径；REVIEW 不进下游自动加工
+15 | safe_error_code | STRING | Y | 程序生成 | 命中时原因码，否则 NULL | REVIEW 原因码
+
+==== [05-敏感过滤口径] 7x5 ====
+# | 规则 | 范围 | 处置 | 说明
+1 | 客户确认总口径 | 全部 | - | 敏感=个人身份证号、个人经纬度定位地址、手机号、银行卡信息；除身份证号外其余列（出行人/旅客姓名/开票人/车牌/产权证号等）全部保留
+2 | 有效身份证号列（旅客运输/航空/铁路 Sheet） | 中文列名映射到 ID 处理 | 明文（18/15 位）置 NULL；带 * 脱敏值保留不处理（客户明确） | 与乐企 ID_KEYS 同策略
+3 | 18 位明文值形态兑底 | 全部单元格 | 置 NULL + record_status=REVIEW | 含出生日期校验防税号/编号误杀；15 位不全局拦（防账号误伤）
+4 | 备注列内嵌号码打码（客户第二轮确认） | 备注列 | 内嵌完整身份证/手机号/银行卡号→子串打码，带 * 不处理；银行卡须过 Luhn | 与乐企 FREE_TEXT_KEYS 同一套实现
+5 | 客户上传版本已预处理 | 全部 | 客户确认上传的历史数据为处理后版本（身份证已脱敏） | 我侧规则作兑底扫描，双保险；上传计划：全部实体历史数据于确认次日下班前到 landing
+6 | 实施方式 | - | 复用 Utils.sanitize（中文列名→ID 处理映射 dict），过滤发生在拼 safe_payload 前 | 口径收紧只改 Utils
+
+==== [06-CSTG表与映射] 24x7 ====
+# | CSTG 目标列 | 类型 | 含义 | 来源 Sheet · 中文列 | 取数操作 | 备注
+1 | invoice_no | STRING | 发票号码 | 全 Sheet · 数电发票号码（缺失时取 发票号码） | coalesce → trim | 同票归并键；传统票需与 fpdm 联合唯一
+2 | fpdm | STRING | 发票代码（传统票） | 全 Sheet · 发票代码 | 取值，空串→NULL | 数电票恒 NULL
+3 | fppz_name | STRING | 发票票种（原文） | 全 Sheet · 发票票种 | 取值 | Excel 给中文名称非代码
+4 | fppz_dm | STRING | 票种代码（映射） | 由 fppz_name 映射表转码 | 映射 dict，未知名称→NULL+异常标记 | 映射表随实际数据补全，不预先猜码
+5 | invoice_source | STRING | 发票来源 | 全 Sheet · 发票来源 | 取值 | Excel 特有（乐企无）
+6 | invoice_status | STRING | 发票状态 | 全 Sheet · 发票状态 | 取值 | 对应核心官方状态维度的历史快照
+7 | is_positive | STRING | 是否正数发票 | 全 Sheet · 是否正数发票 | 取值归一 Y/N | 语义对应乐企 is_blue（正数≈蓝字），口径差异保留原列名
+8 | risk_level | STRING | 发票风险等级 | 全 Sheet · 发票风险等级 | 取值 | Excel 特有
+9 | kprq | DATE | 开票日期 | 全 Sheet · 开票日期 | to_date（兼容 Excel 日期/文本两种存储） | 实际格式以真实文件为准
+10 | seller_nsrsbh | STRING | 销方识别号 | 全 Sheet · 销方识别号 | trim
+11 | seller_name | STRING | 销方名称 | 全 Sheet · 销方名称 | 取值
+12 | buyer_nsrsbh | STRING | 购方识别号 | 全 Sheet · 购方识别号 | trim | 14 主体归属主键
+13 | buyer_name | STRING | 购买方名称 | 全 Sheet · 购买方名称 | 取值 | 兼容全角/括号写法差异
+14 | amount | DECIMAL(18,2) | 金额（不含税，整票） | 发票基础信息 · 金额 | cast DECIMAL | 票头金额以基础信息 Sheet 为准
+15 | tax | DECIMAL(18,2) | 税额（整票） | 发票基础信息 · 税额 | cast
+16 | total | DECIMAL(18,2) | 价税合计 | 发票基础信息 · 价税合计 | cast | 校验 amount+tax=total，不符标异常不阻断
+17 | remark | STRING | 备注 | 全 Sheet · 备注 | 取值 | PO 匹配来源，保留原文
+18 | special_biz_type | STRING | 特定业务类型 | 信息汇总表 · 特定业务类型 | 同票去重取值 | 决定 ext 解析分支之一
+19 | items | ARRAY<STRUCT> | 商品服务明细集合 | 信息汇总表 · 按同票聚合多行：序号/税收分类编码/货物或应税劳务名称/规格型号/单位/数量/单价/金额/税率/税额 | groupBy 票键 → collect_list(STRUCT)，金额列 cast | 与乐企 items STRUCT 同构（name/spec/unit/qty/price/rate/amount/tax/tax_code）
+20 | ext_json | STRING(JSON) | 特定业务要素集合 | 7 个特定业务 Sheet · 按票键关联，按 sheet_type 封装 | [{"type":"铁路电子客票","data":{…}},…]；已过滤敏感列 | 与乐企 ext_json 同构；可能缺（非特定业务票无记录）
+21 | header_source_id | STRING | 票头来源定位 | 发票基础信息行的 source_record_id | col | 回溯 STG；明细/要素行由票键反查
+22 | file_name / file_hash / ingest_batch_id | STRING | 文件来源/批次 | STG 列直取 | col
+23 | cstg_loaded_at | TIMESTAMP | 加工时间 | 程序生成 | current_timestamp()
+
+==== [06b-同票归并规则] 7x3 ====
+# | 规则 | 说明
+1 | 票键 | invoice_key = 数电发票号码；缺失时 = 发票代码+发票号码；两者均缺→不进 CSTG，标异常待核
+2 | 票头 | 以 发票基础信息 Sheet 行为准（每票必有一行）；同键多行=关键矛盾待核，不取最后到达覆盖
+3 | 明细 | 信息汇总表按票键聚合成 items 集合；明细金额合计与票头 amount 核对，不符标异常不阻断
+4 | 要素 | 7 个特定业务 Sheet 按票键关联封装 ext_json；无关联记录属正常（非特定业务票）
+5 | 孤儿 | 汇总表/要素 Sheet 有票键但基础信息无 → 孤儿记录标异常清单，不造票头
+6 | 跨期间组 | 同一票可能出现在多个期间组/多文件 → 按票键全局归并，payload_hash 不同时留最新批次并记变更；金额不重复计
+
+==== [02-核心顶层字段 全量紧凑] 74行 ====
+身份 | inv_key | STRING | 统一发票键
+票面业务 | fphm | STRING | 发票号码
+票面业务 | zzfpDm | STRING | 纸质发票代码
+票面业务 | zzfphm | STRING | 纸质发票号码
+票面业务 | kprq | TIMESTAMP | 开票日期
+票面业务 | fppzDm | STRING | 发票票种代码
+票面业务 | tdyslxDm | STRING | 特定要素类型代码
+票面业务 | sflzfp | STRING | 是否蓝字发票
+票面业务 | kjhzfpdydlzfphm | STRING | 开具红字发票对应的蓝字发票号码
+票面业务 | kjhzfpdydzzfpDm | STRING | 开具红字发票对应的纸质发票代码
+票面业务 | kjhzfpdydzzfphm | STRING | 开具红字发票对应的纸质发票号码
+票面业务 | xsfnsrsbh | STRING | 销售方识别号
+票面业务 | xsfmc | STRING | 销售方名称
+票面业务 | xhfdz | STRING | 销货方地址
+票面业务 | gmfnsrsbh | STRING | 购买方识别号
+票面业务 | gmfmc | STRING | 购买方名称
+票面业务 | gmfdz | STRING | 购买方地址
+票面业务 | hjje | DECIMAL(18,2) | 合计金额
+票面业务 | hjse | DECIMAL(18,2) | 合计税额
+票面业务 | jshj | DECIMAL(18,2) | 价税合计
+票面业务 | jshjdx | STRING | 价税合计(大写)
+票面业务 | kce | DECIMAL(18,2) | 扣除额
+票面业务 | jsfsDm | STRING | 结算方式
+票面业务 | bz | STRING | 备注
+票面业务 | xmmxhs | BIGINT | 明细条数
+票面业务 | zzsjzjtDm | STRING | 增值税即征即退代码
+票面业务 | cktslDm | STRING | 出口退税类代码
+票面业务 | xfnsrlxdm | STRING | 销方纳税人类型代码
+票面业务 | cpyycbs | STRING | 成品油异常标识
+身份 | company_code | STRING | 所属机构
+身份 | request_fplx | STRING | 接口请求票种
+票面补充 | fpbq_map | STRING | 安全发票标签
+票面补充 | fjysxx | STRING | 安全附加要素
+官方状态 | fpzt | STRING | 官方发票状态
+官方状态 | fpyt | STRING | 官方用途
+官方状态 | rzzt | STRING | 官方入账状态
+官方状态 | ycpzzt | STRING | 官方异常凭证状态
+官方状态 | hzsdbs | STRING | 红字锁定标识
+官方状态 | official_observed_at | TIMESTAMP | 官方状态依据时间
+业务集合 | items | ARRAY<STRUCT>（子项见03） | 实际明细集合
+业务集合 | business_elements | ARRAY<STRUCT>（子项见03） | 业务要素集合
+验真 | verify_status | STRING | 验真状态
+验真 | verified_at | TIMESTAMP | 验真时间
+验真 | verify_basis | STRING | 验真依据
+验真 | verify_detail | STRING | 安全验真说明
+验真 | verify_input_hash | STRING | 验真票面依据
+税检 | tax_status_purchase | STRING | 采购适用税检完成状态
+税检 | tax_status_te | STRING | T&E适用税检完成状态
+税检 | tax_flag_purchase | STRING | 采购税检结论
+税检 | tax_flag_te | STRING | T&E税检结论
+税检 | tax_results | ARRAY<STRUCT>（子项见03） | 税检分项及原因
+税检 | tax_checked_at | TIMESTAMP | 税检执行时间
+税检 | rule_version | STRING | 规则依据版本
+税检 | tax_reference_version | STRING | 参考依据版本
+税检 | tax_input_hash | STRING | 税检票面依据
+占用 | occupancy_status | STRING | 当前占用状态
+占用 | occupy_source | STRING | 占用业务系统
+占用 | occupy_doc_id | STRING | 占用业务单据
+占用 | occupy_request_id | STRING | 取得占用的请求关联
+占用 | occupied_at | TIMESTAMP | 占用提交时间
+占用 | occupancy_version | BIGINT | 占用变更序号
+占用 | occupancy_event_id | STRING | 本次占用日志关联
+质量与发布 | completeness | TINYINT | 票面完整度
+质量与发布 | identity_status | STRING | 身份核对状态
+质量与发布 | quality_issues | ARRAY<STRUCT>（子项见03） | 质量问题集合
+质量与发布 | publication_status | STRING | 处理发布状态
+管理 | source_records | ARRAY<STRUCT>（子项见03） | 来源追溯集合
+管理 | data_version | STRING | 安全票面内容版本
+管理 | etl_batch_id | STRING | B处理批次
+管理 | published_at | TIMESTAMP | 本版发布时间
+管理 | created_at | TIMESTAMP | 首次入核心时间
+管理 | updated_at | TIMESTAMP | 当前记录更新时间
+管理 | is_deleted | BOOLEAN | 受控失效标记
+
+==== [04-其他新增表字段] 99x11 ====
+表名 | 分组 | 字段或路径 | 数据类型 | 含义
+iih_stg_leqi_record | 安全接入 | source_record_id | STRING | 安全来源记录键
+iih_stg_leqi_record | 安全接入 | fetch_mode | STRING | 取得方式
+iih_stg_leqi_record | 安全接入 | nsrsbh | STRING | 授权机构税号
+iih_stg_leqi_record | 安全接入 | fplx | STRING | 接口请求票种
+iih_stg_leqi_record | 安全接入 | gjrq | STRING | 归集日期
+iih_stg_leqi_record | 安全接入 | packageno | INT | 包号
+iih_stg_leqi_record | 安全接入 | packagecount | INT | 预期包数
+iih_stg_leqi_record | 安全接入 | query_request_id | STRING | 定向查询请求
+iih_stg_leqi_record | 安全接入 | source_index | INT | 包内或响应内序号
+iih_stg_leqi_record | 安全接入 | payload_schema | STRING | 来源结构标识
+iih_stg_leqi_record | 安全接入 | safe_payload | STRING | 安全票面载荷
+iih_stg_leqi_record | 安全接入 | payload_hash | STRING | 安全内容摘要
+iih_stg_leqi_record | 安全接入 | ingest_batch_id | STRING | 接入批次
+iih_stg_leqi_record | 安全接入 | received_at | TIMESTAMP | 取得时间
+iih_stg_leqi_record | 安全接入 | record_status | STRING | 交接状态
+iih_stg_leqi_record | 安全接入 | safe_error_code | STRING | 安全异常码
+iih_stg_excel_row | 历史安全接入 | source_record_id | STRING | 安全行键
+iih_stg_excel_row | 历史安全接入 | file_sha256 | STRING | 交接文件摘要
+iih_stg_excel_row | 历史安全接入 | file_path | STRING | 受控文件路径
+iih_stg_excel_row | 历史安全接入 | company_code | STRING | 目录声明机构
+iih_stg_excel_row | 历史安全接入 | declared_period | STRING | 文件声明期间
+iih_stg_excel_row | 历史安全接入 | sheet_name | STRING | 实际Sheet名称
+iih_stg_excel_row | 历史安全接入 | sheet_group | STRING | Sheet组标识
+iih_stg_excel_row | 历史安全接入 | source_row_number | BIGINT | 原始行号
+iih_stg_excel_row | 历史安全接入 | row_role | STRING | 安全行角色
+iih_stg_excel_row | 历史安全接入 | header_signature | STRING | 表头结构签名
+iih_stg_excel_row | 历史安全接入 | safe_row_json | STRING | 安全行内容
+iih_stg_excel_row | 历史安全接入 | template_version | STRING | 模板适配版本
+iih_stg_excel_row | 历史安全接入 | ingest_batch_id | STRING | 文件处理批次
+iih_stg_excel_row | 历史安全接入 | loaded_at | TIMESTAMP | 安全行落地时间
+iih_stg_excel_row | 历史安全接入 | quality_code | STRING | 安全解析质量码
+iih_cstg_leqi_invoice | 来源标准化 | source_system_code | STRING | 来源系统
+iih_cstg_leqi_invoice | 来源标准化 | source_record_id | STRING | 来源票记录键
+iih_cstg_leqi_invoice | 来源标准化 | source_batch_id | STRING | 来源范围批次
+iih_cstg_leqi_invoice | 来源标准化 | inv_key | STRING | 规范发票身份候选
+iih_cstg_leqi_invoice | 来源标准化 | company_code | STRING | 所属机构
+iih_cstg_leqi_invoice | 来源标准化 | header | STRUCT（子项见03） | 标准票头
+iih_cstg_leqi_invoice | 来源标准化 | items | ARRAY<STRUCT>（子项见03） | 实际明细集合
+iih_cstg_leqi_invoice | 来源标准化 | business_elements | ARRAY<STRUCT>（子项见03） | 安全业务要素集合
+iih_cstg_leqi_invoice | 来源标准化 | source_updated_at | TIMESTAMP | 来源真实更新时间
+iih_cstg_leqi_invoice | 来源标准化 | quality_status | STRING | 标准化质量状态
+iih_cstg_leqi_invoice | 来源标准化 | record_hash | STRING | 安全标准内容指纹
+iih_cstg_leqi_invoice | 来源标准化 | normalization_version | STRING | 标准化规则版本
+iih_cstg_leqi_invoice | 来源标准化 | normalized_at | TIMESTAMP | 标准化时间
+iih_cstg_leqi_invoice | 来源标准化 | quality_issues | ARRAY<STRUCT>（子项见03） | 质量问题定位
+iih_cstg_excel_invoice | 来源标准化 | source_system_code | STRING | 来源系统
+iih_cstg_excel_invoice | 来源标准化 | source_record_id | STRING | 来源票记录键
+iih_cstg_excel_invoice | 来源标准化 | source_batch_id | STRING | 来源范围批次
+iih_cstg_excel_invoice | 来源标准化 | inv_key | STRING | 规范发票身份候选
+iih_cstg_excel_invoice | 来源标准化 | company_code | STRING | 所属机构
+iih_cstg_excel_invoice | 来源标准化 | header | STRUCT（子项见03） | 标准票头
+iih_cstg_excel_invoice | 来源标准化 | items | ARRAY<STRUCT>（子项见03） | 实际明细集合
+iih_cstg_excel_invoice | 来源标准化 | business_elements | ARRAY<STRUCT>（子项见03） | 安全业务要素集合
+iih_cstg_excel_invoice | 来源标准化 | source_updated_at | TIMESTAMP | 来源真实更新时间
+iih_cstg_excel_invoice | 来源标准化 | quality_status | STRING | 标准化质量状态
+iih_cstg_excel_invoice | 来源标准化 | record_hash | STRING | 安全标准内容指纹
+iih_cstg_excel_invoice | 来源标准化 | normalization_version | STRING | 标准化规则版本
+iih_cstg_excel_invoice | 来源标准化 | normalized_at | TIMESTAMP | 标准化时间
+iih_cstg_excel_invoice | 来源标准化 | quality_issues | ARRAY<STRUCT>（子项见03） | 质量问题定位

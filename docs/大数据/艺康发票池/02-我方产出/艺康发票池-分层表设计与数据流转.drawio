@@ -1,0 +1,397 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false">
+  <diagram id="table-overview" name="分层表设计总览">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="分层表设计总览" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="15 张原 DDL 草案表 + 7 个建议新增对象；分层视图另计。REF / OPS 为横向支撑，不是额外加工层。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="input" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;数据来源与安全接入&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;乐企接口 / 合规 Excel / T&amp;amp;E 白名单投影：在内存完成解析、敏感过滤与校验后，直接写 STG。&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="220" width="1810" height="115" />
+        </mxCell>
+        <mxCell id="STG" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;STG / 安全贴源&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;iih_stg_leqi_record&lt;br&gt;iih_stg_excel_row&lt;br&gt;iih_stg_te_invoice&lt;br&gt;&lt;br&gt;3 张建议新增表&lt;br&gt;保留安全来源，支持重跑&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="400" width="415" height="355" />
+        </mxCell>
+        <mxCell id="CSTG" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;CSTG / 标准化&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;v_iih_invoice_header_std&lt;br&gt;v_iih_invoice_item_std&lt;br&gt;v_iih_invoice_ext_std&lt;br&gt;iih_invoice_status_chain&lt;br&gt;&lt;br&gt;3 个视图 + 1 张状态历史表&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="520" y="400" width="415" height="355" />
+        </mxCell>
+        <mxCell id="edge-10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="STG" target="CSTG" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="DWD" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;DWD / 统一模型&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;iih_invoice_header&lt;br&gt;iih_invoice_item&lt;br&gt;iih_invoice_ext&lt;br&gt;&lt;br&gt;按 inv_key + model_version&lt;br&gt;关联同版票面&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="985" y="400" width="415" height="355" />
+        </mxCell>
+        <mxCell id="edge-12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="CSTG" target="DWD" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="DWS" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;DWS / 结果服务&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;iih_occupy_request&lt;br&gt;iih_occupy_result&lt;br&gt;iih_tax_check_run（建议）&lt;br&gt;iih_tax_check_hit&lt;br&gt;iih_check_log&lt;br&gt;&lt;br&gt;4 个授权视图供业务端读取&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="1450" y="400" width="415" height="355" />
+        </mxCell>
+        <mxCell id="edge-14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="DWD" target="DWS" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.115;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="input" target="STG" flow_kind="data">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="262" y="365" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="support-ref" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;REF / 5 张参考表&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;iih_ref_org / iih_ref_fplx / iih_ref_tax_rule&lt;br&gt;iih_ref_result_code / iih_ref_tax_rate&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="805" width="880" height="145" />
+        </mxCell>
+        <mxCell id="support-ops" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;OPS / 2 张草案 + 3 张建议&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;iih_ops_ingest_batch / iih_ops_file_registry / iih_ops_watermark&lt;br&gt;iih_ops_request / iih_ops_publish_batch&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="985" y="805" width="880" height="145" />
+        </mxCell>
+        <mxCell id="flow-legend" value="实线：数据处理方向    虚线：逻辑关联 / 查询参考 / 控制依赖    物理 schema 与对象命名仍待确认" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=22;fontColor=#243630;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="963" width="1800" height="35" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="table-ingest" name="STG / CSTG：安全贴源与标准化">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="STG / CSTG：安全贴源与标准化" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="STG 保存安全来源记录；CSTG 统一字段，不直接裁决跨来源业务占用。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="iih_stg_leqi_record" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;乐企安全记录&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_stg_leqi_record&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;STG / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：保存过滤后的接口票记录&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：支持下游重跑，不保存原包&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：按来源记录与批次幂等写入&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_stg_leqi_record" object_type="table" logical_layer="STG" design_status="建议新增" purpose="支持下游重跑，不保存原包" function="保存过滤后的接口票记录">
+          <mxGeometry as="geometry" x="55" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="iih_stg_excel_row" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;Excel 安全行&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_stg_excel_row&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;STG / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：保存票头/明细/扩展行及定位&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：解析可核对，错误能定位到行&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：按文件摘要/工作表/行号写入&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_stg_excel_row" object_type="table" logical_layer="STG" design_status="建议新增" purpose="解析可核对，错误能定位到行" function="保存票头/明细/扩展行及定位">
+          <mxGeometry as="geometry" x="675" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="iih_stg_te_invoice" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;T&amp;amp;E 票面投影&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_stg_te_invoice&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;STG / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：只读批准列并记录来源版本&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：独立捕获票面变更，不复制敏感列&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：按源主键与可靠变更轴更新&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_stg_te_invoice" object_type="table" logical_layer="STG" design_status="建议新增" purpose="独立捕获票面变更，不复制敏感列" function="只读批准列并记录来源版本">
+          <mxGeometry as="geometry" x="1295" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="normalize" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;WF-B / 标准化处理&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;依据机构与票种映射，拆解票头、明细与扩展；业务字段不足或映射未知时保留质量标记。&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="550" width="1810" height="100" />
+        </mxCell>
+        <mxCell id="edge-11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=1;entryX=0.1574585635359116;entryY=0;" edge="1" parent="1" source="iih_stg_leqi_record" target="normalize" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_stg_excel_row" target="normalize" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=1;entryX=0.8425414364640884;entryY=0;" edge="1" parent="1" source="iih_stg_te_invoice" target="normalize" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="v_iih_invoice_header_std" value="&lt;div style=&quot;text-align:left;padding:12px 16px;line-height:1.35&quot;&gt;&lt;div style=&quot;font-size:27px;font-weight:bold&quot;&gt;标准票头视图&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#416978&quot;&gt;v_iih_invoice_header_std&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#607269&quot;&gt;CSTG / 视图建议&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;用途：统一来源字段与发票要素&lt;/div&gt;&lt;div style=&quot;font-size:24px&quot;&gt;目的：为同票归并提供规范输入&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F1F6F7;strokeColor=#6F8F99;strokeWidth=2;" vertex="1" parent="1" role="node" object_name="v_iih_invoice_header_std" object_type="view" logical_layer="CSTG" purpose="为同票归并提供规范输入" function="统一来源字段与发票要素">
+          <mxGeometry as="geometry" x="55" y="715" width="570" height="225" />
+        </mxCell>
+        <mxCell id="edge-15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.1574585635359116;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="normalize" target="v_iih_invoice_header_std" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="v_iih_invoice_item_std" value="&lt;div style=&quot;text-align:left;padding:12px 16px;line-height:1.35&quot;&gt;&lt;div style=&quot;font-size:27px;font-weight:bold&quot;&gt;标准明细视图&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#416978&quot;&gt;v_iih_invoice_item_std&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#607269&quot;&gt;CSTG / 视图建议&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;用途：统一金额、税率及票内行标识&lt;/div&gt;&lt;div style=&quot;font-size:24px&quot;&gt;目的：供行级对账与整合处理&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F1F6F7;strokeColor=#6F8F99;strokeWidth=2;" vertex="1" parent="1" role="node" object_name="v_iih_invoice_item_std" object_type="view" logical_layer="CSTG" purpose="供行级对账与整合处理" function="统一金额、税率及票内行标识">
+          <mxGeometry as="geometry" x="675" y="715" width="570" height="225" />
+        </mxCell>
+        <mxCell id="edge-17" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="normalize" target="v_iih_invoice_item_std" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="v_iih_invoice_ext_std" value="&lt;div style=&quot;text-align:left;padding:12px 16px;line-height:1.35&quot;&gt;&lt;div style=&quot;font-size:27px;font-weight:bold&quot;&gt;标准扩展视图&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#416978&quot;&gt;v_iih_invoice_ext_std&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#607269&quot;&gt;CSTG / 视图建议&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;用途：规范安全扩展类型与判定字段&lt;/div&gt;&lt;div style=&quot;font-size:24px&quot;&gt;目的：避免异构字段混入主表&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F1F6F7;strokeColor=#6F8F99;strokeWidth=2;" vertex="1" parent="1" role="node" object_name="v_iih_invoice_ext_std" object_type="view" logical_layer="CSTG" purpose="避免异构字段混入主表" function="规范安全扩展类型与判定字段">
+          <mxGeometry as="geometry" x="1295" y="715" width="570" height="225" />
+        </mxCell>
+        <mxCell id="edge-19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.8425414364640884;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="normalize" target="v_iih_invoice_ext_std" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="to-model" value="标准视图供 DWD 整合；有权威官方状态时另记录状态历史。处理不需要把每一层重复存一份。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#243630;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="960" width="1800" height="40" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="table-model" name="DWD：统一模型与版本发布">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="DWD：统一模型与版本发布" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="票头、明细、扩展按 inv_key + model_version 关联；对外只读取已发布版本。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="iih_invoice_header" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;发票头&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_invoice_header&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWD / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：一票一个模型版本的票面主信息&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：同票三源归并，金额不重复累计&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：较新完整版本校验后发布&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_invoice_header" object_type="table" logical_layer="DWD" design_status="v0草案" purpose="同票三源归并，金额不重复累计" function="一票一个模型版本的票面主信息">
+          <mxGeometry as="geometry" x="55" y="245" width="570" height="258" />
+        </mxCell>
+        <mxCell id="iih_invoice_item" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;发票明细&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_invoice_item&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWD / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录同版票头的多条商品/服务行&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：支持行级税检与票面金额对账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：按完整票面版本形成明细集合&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_invoice_item" object_type="table" logical_layer="DWD" design_status="v0草案" purpose="支持行级税检与票面金额对账" function="记录同版票头的多条商品/服务行">
+          <mxGeometry as="geometry" x="675" y="245" width="570" height="258" />
+        </mxCell>
+        <mxCell id="iih_invoice_ext" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;特定业务扩展&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_invoice_ext&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWD / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：保存不同业务类型的安全扩展&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：容纳异构字段及检查证据&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：与票头使用同一模型版本&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_invoice_ext" object_type="table" logical_layer="DWD" design_status="v0草案" purpose="容纳异构字段及检查证据" function="保存不同业务类型的安全扩展">
+          <mxGeometry as="geometry" x="1295" y="245" width="570" height="258" />
+        </mxCell>
+        <mxCell id="merge" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;WF-B / 同票归并与完整性核对&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;标准化视图 → 候选票面版本 → 核对主子关系、条数及金额 → 记录发布；失败时不切换对外版本。&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="550" width="1810" height="100" />
+        </mxCell>
+        <mxCell id="edge-11" value="写入候选" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.1574585635359116;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="merge" target="iih_invoice_header" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-12" value="写入候选" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="merge" target="iih_invoice_item" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-13" value="写入候选" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.8425414364640884;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="merge" target="iih_invoice_ext" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_invoice_status_chain" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;官方状态历史&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_invoice_status_chain&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;CSTG / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录官方票面状态的历次观测&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：保留状态历史，不充当业务占用&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：同状态去重，变更记录新版本&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_invoice_status_chain" object_type="table" logical_layer="CSTG" design_status="v0草案" purpose="保留状态历史，不充当业务占用" function="记录官方票面状态的历次观测">
+          <mxGeometry as="geometry" x="55" y="715" width="570" height="258" />
+        </mxCell>
+        <mxCell id="iih_ops_publish_batch" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;模型发布台账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_publish_batch&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：每票已发布版本及关联处理批次&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：不让下游读到跨表半成品&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：票头、明细、扩展核对后发布&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_ops_publish_batch" object_type="table" logical_layer="OPS" design_status="建议新增" purpose="不让下游读到跨表半成品" function="每票已发布版本及关联处理批次">
+          <mxGeometry as="geometry" x="675" y="715" width="570" height="258" />
+        </mxCell>
+        <mxCell id="v_iih_invoice_current" value="&lt;div style=&quot;text-align:left;padding:12px 16px;line-height:1.35&quot;&gt;&lt;div style=&quot;font-size:27px;font-weight:bold&quot;&gt;当前票面服务&lt;/div&gt;&lt;div style=&quot;font-size:21px;color:#416978&quot;&gt;v_iih_invoice_current&lt;/div&gt;&lt;div style=&quot;font-size:20px;color:#607269&quot;&gt;DWS / 视图建议&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;用途：关联同版票头、明细与扩展&lt;/div&gt;&lt;div style=&quot;font-size:24px&quot;&gt;目的：只读取已发布模型&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F1F6F7;strokeColor=#6F8F99;strokeWidth=2;" vertex="1" parent="1" role="node" object_name="v_iih_invoice_current" object_type="view" logical_layer="DWS" purpose="只读取已发布模型" function="关联同版票头、明细与扩展">
+          <mxGeometry as="geometry" x="1295" y="715" width="570" height="258" />
+        </mxCell>
+        <mxCell id="edge-17" value="权威状态观测" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.157;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="merge" target="iih_invoice_status_chain" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-18" value="核对后登记" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="merge" target="iih_ops_publish_batch" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="iih_ops_publish_batch" target="v_iih_invoice_current" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="relation" value="票头 1:N 明细 / 扩展；状态历史按 inv_key 关联，不是扩展表的子表。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=23;fontColor=#243630;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="201" width="1810" height="35" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="table-service" name="DWS：请求、检查与结果服务">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="DWS：请求、检查与结果服务" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="请求行、批次受理、税检运行与命中明细分别存放；WF-C 串行处理，占用登记先到先得。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="iih_occupy_request" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;占用请求明细&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_occupy_request&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录批次内各行发票及业务单据&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：WF-C 串行消费；未占用则登记本单据占用&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：批次就绪后消费；按策略保留&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_occupy_request" object_type="table" logical_layer="DWS" design_status="v0草案" purpose="WF-C 串行消费；未占用则登记本单据占用" function="记录批次内各行发票及业务单据">
+          <mxGeometry as="geometry" x="55" y="235" width="570" height="240" />
+        </mxCell>
+        <mxCell id="iih_occupy_result" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;占用判定结果&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_occupy_result&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录逐请求行的占用和证据状态&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：结果可追溯，区分未知与未占用&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：同运行幂等；新判定保留新版本&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_occupy_result" object_type="table" logical_layer="DWS" design_status="v0草案" purpose="结果可追溯，区分未知与未占用" function="记录逐请求行的占用和证据状态">
+          <mxGeometry as="geometry" x="675" y="235" width="570" height="240" />
+        </mxCell>
+        <mxCell id="iih_check_log" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;查验过程记录&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_check_log&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录安全的查验结果及过程时点&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：区别调用失败、查无与业务否定&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：运行内去重，保留查验历史&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_check_log" object_type="table" logical_layer="DWS" design_status="v0草案" purpose="区别调用失败、查无与业务否定" function="记录安全的查验结果及过程时点">
+          <mxGeometry as="geometry" x="1295" y="235" width="570" height="240" />
+        </mxCell>
+        <mxCell id="iih_ops_request" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;请求受理台账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_request&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：请求摘要、行数、运行和发布状态&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：批次幂等受理，判断结果是否齐全&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：READY → 运行 → 发布/失败&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_ops_request" object_type="table" logical_layer="OPS" design_status="建议新增" purpose="批次幂等受理，判断结果是否齐全" function="请求摘要、行数、运行和发布状态">
+          <mxGeometry as="geometry" x="55" y="600" width="570" height="240" />
+        </mxCell>
+        <mxCell id="iih_tax_check_run" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;税检运行记录&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_tax_check_run&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：记录应查/已查数量与完成状态&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：区分无命中、未执行和失败&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：绑定票面/规则/参考数据版本&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_tax_check_run" object_type="table" logical_layer="DWS" design_status="建议新增" purpose="区分无命中、未执行和失败" function="记录应查/已查数量与完成状态">
+          <mxGeometry as="geometry" x="675" y="600" width="570" height="240" />
+        </mxCell>
+        <mxCell id="iih_tax_check_hit" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;税检命中明细&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_tax_check_hit&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;DWS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：保存命中的规则、轨道与证据&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：解释触发原因和两端处置&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：按检查运行与规则幂等写入&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_tax_check_hit" object_type="table" logical_layer="DWS" design_status="v0草案" purpose="解释触发原因和两端处置" function="保存命中的规则、轨道与证据">
+          <mxGeometry as="geometry" x="1295" y="600" width="570" height="240" />
+        </mxCell>
+        <mxCell id="edge-13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#206A57;dashed=0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="iih_occupy_request" target="iih_occupy_result" flow_kind="data">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-14" value="READY 后消费" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="iih_ops_request" target="iih_occupy_request" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-15" value="有效版本结论" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="iih_tax_check_run" target="iih_occupy_result" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge-16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="iih_tax_check_run" target="iih_tax_check_hit" flow_kind="relation">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="service-note" value="写入方：WF-C → 占用结果与查验记录；WF-B → 税检运行/命中。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#243630;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="197" width="1800" height="32" />
+        </mxCell>
+        <mxCell id="views" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;DWS 授权服务视图&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;v_iih_occupy_result：逐行判定   |   v_iih_request_status：批次完成状态   |   v_iih_tax_check_current：版本有效的税检结论&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="55" y="885" width="1810" height="125" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="table-reference" name="REF：参考数据与规则依据">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="REF：参考数据与规则依据" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="参考表负责判断依据及生效范围；虚线表示参与查询和计算，不代表复制到业务表。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="iih_ref_org" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;机构参考&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ref_org&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;REF / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：税号、Company Code 与平台编号&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：限定机构范围，匹配调用身份&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：经确认维护；保留有效范围&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ref_org" object_type="table" logical_layer="REF" design_status="v0草案" purpose="限定机构范围，匹配调用身份" function="税号、Company Code 与平台编号">
+          <mxGeometry as="geometry" x="55" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ref-target-0" value="作用于：接入身份 / 机构校验" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ref_org" target="ref-target-0" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ref_fplx" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;票种映射&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ref_fplx&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;REF / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：请求码、票面码与 T&amp;amp;E 原值映射&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：三套编码可对照，未知不猜测&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：显式映射与版本维护&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ref_fplx" object_type="table" logical_layer="REF" design_status="v0草案" purpose="三套编码可对照，未知不猜测" function="请求码、票面码与 T&amp;E 原值映射">
+          <mxGeometry as="geometry" x="675" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ref-target-1" value="作用于：请求参数 / 票种归一" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="675" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ref_fplx" target="ref-target-1" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ref_tax_rule" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;税检规则&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ref_tax_rule&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;REF / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：规则适用轨道、类型与处置配置&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：统一检查口径和两端默认动作&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：批准后发布新的规则版本&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ref_tax_rule" object_type="table" logical_layer="REF" design_status="v0草案" purpose="统一检查口径和两端默认动作" function="规则适用轨道、类型与处置配置">
+          <mxGeometry as="geometry" x="1295" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ref-target-2" value="作用于：WF-B 适用规则与处置" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="1295" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ref_tax_rule" target="ref-target-2" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ref_result_code" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;业务结果码&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ref_result_code&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;REF / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：业务结论与上游处置的映射&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：不混用接口码、任务状态与业务码&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：确认码义及显示优先级后维护&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ref_result_code" object_type="table" logical_layer="REF" design_status="v0草案" purpose="不混用接口码、任务状态与业务码" function="业务结论与上游处置的映射">
+          <mxGeometry as="geometry" x="55" y="625" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ref-target-3" value="作用于：DWS 业务结果映射" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="905" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ref_result_code" target="ref-target-3" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ref_tax_rate" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;税率参考&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ref_tax_rate&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;REF / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：分类编码、税率、征收率及有效期&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：为规则1提供适用条件与参考值&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：全量与适用条件确认后导入&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ref_tax_rate" object_type="table" logical_layer="REF" design_status="v0草案" purpose="为规则1提供适用条件与参考值" function="分类编码、税率、征收率及有效期">
+          <mxGeometry as="geometry" x="675" y="625" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ref-target-4" value="作用于：税检规则1参考值" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="675" y="905" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ref_tax_rate" target="ref-target-4" flow_kind="lookup">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ref-guidance" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;引用边界&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;机构身份与权限匹配&lt;br&gt;票种未知不猜测&lt;br&gt;税率与征收率不直接取并集&lt;br&gt;规则11类型与动作差异待确认&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="1295" y="625" width="570" height="300" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="table-control" name="OPS：批次、水位与过程控制">
+    <mxGraphModel dx="1920" dy="1080" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1920" pageHeight="1080" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="canvas" value="" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1" role="background">
+          <mxGeometry as="geometry" x="0" y="0" width="1920" height="1080" />
+        </mxCell>
+        <mxCell id="brand" value="ECOLAB / 发票池数据端 / 表设计" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#607269;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="25" width="1700" height="35" />
+        </mxCell>
+        <mxCell id="title" value="OPS：批次、水位与过程控制" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=48;fontColor=#243630;fontStyle=1;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="75" width="1800" height="66" />
+        </mxCell>
+        <mxCell id="subtitle" value="台账的完成条件不同；某张表写入成功，不等于整批完成或对外结果可用。" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="145" width="1800" height="48" />
+        </mxCell>
+        <mxCell id="legend" value="实框：v0 DDL 草案   ·   虚框：建议新增   ·   视图单独标注   |   所有对象均为设计口径，非部署证明" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=20;fontColor=#596B63;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="1018" width="1800" height="40" />
+        </mxCell>
+        <mxCell id="iih_ops_ingest_batch" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;采集批次台账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_ingest_batch&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：按税号/票种/日期/包记录尝试&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：定位缺口、失败及可补跑范围&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：安全STG成功后登记本次结果&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ops_ingest_batch" object_type="table" logical_layer="OPS" design_status="v0草案" purpose="定位缺口、失败及可补跑范围" function="按税号/票种/日期/包记录尝试">
+          <mxGeometry as="geometry" x="55" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ops-target-0" value="控制：WF-A 采集 / WF-E 缺口补偿" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ops_ingest_batch" target="ops-target-0" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ops_file_registry" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;文件登记&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_file_registry&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / v0草案&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：文件摘要、解析状态与对账信息&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：识别重复交付并追踪解析过程&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：登记、解析、核对分阶段更新&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#487260;strokeWidth=2;dashed=0;" vertex="1" parent="1" role="node" object_name="iih_ops_file_registry" object_type="table" logical_layer="OPS" design_status="v0草案" purpose="识别重复交付并追踪解析过程" function="文件摘要、解析状态与对账信息">
+          <mxGeometry as="geometry" x="675" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ops-target-1" value="控制：WF-D 文件导入与对账" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="675" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ops_file_registry" target="ops-target-1" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ops_watermark" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;来源水位&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_watermark&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：对象水位、本批上下界及状态&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：防止失败后提前推进变更范围&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：对应数据成功并核对后才提交&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_ops_watermark" object_type="table" logical_layer="OPS" design_status="建议新增" purpose="防止失败后提前推进变更范围" function="对象水位、本批上下界及状态">
+          <mxGeometry as="geometry" x="1295" y="235" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ops-target-2" value="控制：WF-A 采集 / T&amp;amp;E 增量范围" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="1295" y="515" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ops_watermark" target="ops-target-2" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ops_request" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;请求受理台账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_request&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：请求摘要、行数、运行和发布状态&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：批次幂等受理，判断结果是否齐全&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：READY → 运行 → 发布/失败&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_ops_request" object_type="table" logical_layer="OPS" design_status="建议新增" purpose="批次幂等受理，判断结果是否齐全" function="请求摘要、行数、运行和发布状态">
+          <mxGeometry as="geometry" x="55" y="625" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ops-target-3" value="控制：WF-C 幂等受理与结果完成" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="55" y="905" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ops_request" target="ops-target-3" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="iih_ops_publish_batch" value="&lt;div style=&quot;text-align:left;padding:8px 16px;line-height:1.25&quot;&gt;&lt;div style=&quot;font-size:32px;font-weight:bold;color:#243630&quot;&gt;模型发布台账&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#206A57&quot;&gt;iih_ops_publish_batch&lt;/div&gt;&lt;div style=&quot;font-size:18px;color:#6B786F&quot;&gt;OPS / 建议新增&lt;/div&gt;&lt;div style=&quot;font-size:28px;margin-top:8px&quot;&gt;用途：每票已发布版本及关联处理批次&lt;/div&gt;&lt;div style=&quot;font-size:28px&quot;&gt;目的：不让下游读到跨表半成品&lt;/div&gt;&lt;div style=&quot;font-size:24px;color:#596B63&quot;&gt;更新：票头、明细、扩展核对后发布&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#F8FAF8;strokeColor=#B18A46;strokeWidth=2;dashed=1;" vertex="1" parent="1" role="node" object_name="iih_ops_publish_batch" object_type="table" logical_layer="OPS" design_status="建议新增" purpose="不让下游读到跨表半成品" function="每票已发布版本及关联处理批次">
+          <mxGeometry as="geometry" x="675" y="625" width="570" height="258" />
+        </mxCell>
+        <mxCell id="ops-target-4" value="控制：DWD 发布 / 当前票面视图" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;text;align=left;verticalAlign=middle;spacing=0;fontSize=24;fontColor=#206A57;fontStyle=0;" vertex="1" parent="1" role="label">
+          <mxGeometry as="geometry" x="675" y="905" width="570" height="65" />
+        </mxCell>
+        <mxCell id="edge-21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=21;fontFamily=Microsoft YaHei;fontColor=#596B63;labelBackgroundColor=#FFFFFF;strokeColor=#7B8680;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iih_ops_publish_batch" target="ops-target-4" flow_kind="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ops-guidance" value="&lt;div style=&quot;padding:12px 16px;line-height:1.35;text-align:left&quot;&gt;&lt;div style=&quot;font-size:29px;font-weight:bold;color:#206A57&quot;&gt;提交顺序&lt;/div&gt;&lt;div style=&quot;font-size:24px;margin-top:8px&quot;&gt;过滤后写 STG，再记采集结果&lt;br&gt;对应数据核对成功，再推进水位&lt;br&gt;同版模型完整，再更新发布记录&lt;br&gt;请求逐行结果齐全，再标记完成&lt;/div&gt;&lt;/div&gt;" style="html=1;whiteSpace=wrap;shadow=0;fontFamily=Microsoft YaHei;rounded=0;align=left;verticalAlign=top;spacing=0;fillColor=#EFF5F1;strokeColor=#D7E1DB;strokeWidth=1;" vertex="1" parent="1" role="node">
+          <mxGeometry as="geometry" x="1295" y="625" width="570" height="300" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

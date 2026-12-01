@@ -1,0 +1,222 @@
+header: ['fplx', 'field_path', 'occurrence', 'tickets', 'value_type', 'sample', 'suspect']
+rows: 216
+== fplx=10 tickets=1 paths=30
+  bzsje | occ=1 | str | sample=0 | 
+  fpdm | occ=1 | str | sample=031002500111 | 
+  fphm | occ=1 | str | sample=12992743 | 
+  fpztbz | occ=1 | str | sample=0 | 
+  gmfmc | occ=1 | str | sample=艺康（中国）投资有限公司 | 
+  gmfsbh | occ=1 | str | sample=913100006958274416 | 
+  hsslbz | occ=1 | str | sample=0 | 
+  hwxx[].dj | occ=1 | str | sample=34.51000000 | 
+  hwxx[].je | occ=1 | str | sample=34.51 | 
+  hwxx[].mc | occ=1 | str | sample=*方便食品*红烧排骨套餐（39元） | 
+  hwxx[].mxxh | occ=1 | str | sample=1 | 
+  hwxx[].se | occ=1 | str | sample=4.49 | 
+  hwxx[].sl | occ=1 | str | sample=1.00000000 | 
+  hwxx[].slv | occ=1 | str | sample=0.13 | 
+  hwxx[].spbm | occ=1 | str | sample=1030203030000000000 | 
+  hwxx[].yhzcbs | occ=1 | str | sample=0 | 
+  je | occ=1 | str | sample=34.51 | 
+  jshj | occ=1 | str | sample=39 | 
+  jym | occ=1 | str | sample=74925554683324224092 | 
+  kjlx | occ=1 | str | sample=1 | 
+  kprq | occ=1 | str | sample=2026-10-27 17:33:14 | 
+  mxts | occ=1 | str | sample=1 | 
+  se | occ=1 | str | sample=4.49 | 
+  slv | occ=1 | str | sample=0.13 | 
+  syslbs | occ=1 | str | sample=0 | 
+  tspz | occ=1 | str | sample=99 | 
+  xsfdzdh | occ=1 | str | sample=上海市静安区天目中路59号203室 51243257 | 疑似敏感:电话
+  xsfmc | occ=1 | str | sample=上海华铁旅客服务有限公司 | 
+  xsfsbh | occ=1 | str | sample=91310108698782736Q | 
+  xsfyhzh | occ=1 | str | sample=建行上海第六支行 31001519300050031029 | 疑似敏感:账号
+== fplx=51 tickets=99 paths=44
+  fphm | occ=99 | str | sample=26129116010002900219 | 
+  fppzDm | occ=99 | str | sample=05 | 
+  gmfmc | occ=99 | str | sample=艺康（中国）投资有限公司 | 
+  gmfnsrsbh | occ=99 | str | sample=913100006958274416 | 
+  hjje | occ=99 | str | sample=113.3 | 
+  hjse | occ=99 | str | sample=10.2 | 
+  hwxx[].hwhyslwfwmc | occ=99 | str | sample=*交通运输服务*票价 | 
+  hwxx[].je | occ=99 | str | sample=113.3 | 
+  hwxx[].se | occ=99 | str | sample=10.2 | 
+  hwxx[].sl1 | occ=99 | str | sample=0.09 | 
+  hwxx[].spfwjc | occ=99 | str | sample=交通运输服务 | 
+  hwxx[].sphfwssflhbbm | occ=99 | str | sample=3010101010100000000 | 
+  hwxx[].xh | occ=99 | str | sample=1 | 
+  hwxx[].xmmc | occ=99 | str | sample=票价 | 
+  jshj | occ=99 | str | sample=123.5 | 
+  jshjdx | occ=99 | str | sample=壹佰贰拾叁圆伍角 | 
+  kpr | occ=99 | str | sample=铁路12306科创中心 | 疑似敏感:开票人
+  kprq | occ=99 | str | sample=2026-10-27 18:07:06 | 
+  sflzfpbz | occ=99 | str | sample=Y | 
+  sfwzzfp | occ=99 | str | sample=N | 
+  spsl | occ=99 | str | sample=1 | 
+  tdys.cccc | occ=99 | str | sample=G957 | 
+  tdys.cfsj1 | occ=99 | str | sample=11:21 | 
+  tdys.cfz | occ=99 | str | sample=天津西 | 
+  tdys.cfzpy | occ=99 | str | sample=Tianjinxi | 
+  tdys.cx | occ=97 | str | sample=06车 | 
+  tdys.ddz | occ=99 | str | sample=石家庄 | 疑似敏感:地址
+  tdys.ddzpy | occ=99 | str | sample=Shijiazhuang | 
+  tdys.dzkph | occ=99 | str | sample=1601073086102796736822026 | 疑似敏感:客票号
+  tdys.fphm | occ=99 | str | sample=26129116010002900219 | 
+  tdys.kprq | occ=99 | str | sample=2026-10-27 18:07:06 | 
+  tdys.kttz | occ=2 | str | sample=新空调 | 
+  tdys.rq | occ=99 | str | sample=2026-10-27 00:00:00 | 
+  tdys.xb1 | occ=99 | str | sample=二等座 | 
+  tdys.xm | occ=99 | str | sample=郝鹏飞 | 疑似敏感:姓名
+  tdys.xw | occ=99 | str | sample=14B号 | 
+  tdys.yppj | occ=99 | int | sample=0 | 
+  tdys.ytje | occ=99 | int | sample=0 | 
+  tdys.ywlxmc | occ=99 | str | sample=0 | 
+  tdys.zfje | occ=99 | float | sample=123.5 | 
+  tdys.zjhm | occ=99 | str | sample=120225200005200813 | 疑似敏感:证件号
+  tdyslxDm | occ=99 | str | sample=21 | 
+  xsfmc | occ=99 | str | sample=中国铁路北京局集团有限公司天津站 | 
+  xsfnsrsbh | occ=99 | str | sample=91120000K00300439P | 
+== fplx=81 tickets=73 paths=53
+  bz | occ=59 | str | sample=订单号码：5504686101 | 
+  fhrxm | occ=6 | str | sample=李斌 | 疑似敏感:姓名
+  fjysxx | occ=73 | str | sample={"fjysList": []} | 
+  fpbqMap.fpkzxxMap.jyxxlyqdDm | occ=1 | str | sample=03 | 
+  fpbqMap.sfzsgmfyhzhbq | occ=16 | str | sample=N | 
+  fpbqMap.sfzsxsfyhzhbq | occ=31 | str | sample=N | 
+  fphm | occ=73 | str | sample=26112000004586006116 | 
+  fppzDm | occ=73 | str | sample=01 | 
+  gmfdh | occ=28 | str | sample=021-61832500 | 疑似敏感:电话
+  gmfdz | occ=37 | str | sample=中国（上海）自由贸易试验区金滇路55号3幢1-2层 | 疑似敏感:地址
+  gmfkhh | occ=37 | str | sample=花旗银行（中国）有限公司上海分行 | 疑似敏感:开户行
+  gmfmc | occ=73 | str | sample=艺康（中国）投资有限公司 | 
+  gmfnsrsbh | occ=73 | str | sample=913100006958274416 | 
+  gmfzh | occ=32 | str | sample=4040031749124209 | 疑似敏感:账号
+  hjje | occ=73 | str | sample=26083.02 | 
+  hjse | occ=73 | str | sample=1564.98 | 
+  hwxx[].dw | occ=158 | str | sample=年 | 
+  hwxx[].fpjydj | occ=167 | str | sample=13041.5094339623 | 
+  hwxx[].fpjysl | occ=167 | str | sample=2 | 
+  hwxx[].ggxh | occ=119 | str | sample=443781W-483510S6 | 
+  hwxx[].hwhyslwfwmc | occ=169 | str | sample=*生产生活服务*信息服务费 | 
+  hwxx[].je | occ=169 | str | sample=26083.02 | 
+  hwxx[].kce | occ=24 | str | sample=0 | 
+  hwxx[].se | occ=169 | str | sample=1564.98 | 
+  hwxx[].slv | occ=169 | str | sample=0.06 | 
+  hwxx[].spfwjc | occ=169 | str | sample=生产生活服务 | 
+  hwxx[].sphfwssflhbbm | occ=169 | str | sample=3040205000000000000 | 
+  hwxx[].xh | occ=169 | str | sample=1 | 
+  hwxx[].xmmc | occ=169 | str | sample=信息服务费 | 
+  hwysfwtdysList[].ddd | occ=1 | str | sample=北京市朝阳区 | 
+  hwysfwtdysList[].qyd | occ=1 | str | sample=河北省廊坊市 | 
+  hwysfwtdysList[].xh | occ=1 | str | sample=1 | 
+  hwysfwtdysList[].ysgjph | occ=1 | str | sample=京ADB570 | 
+  hwysfwtdysList[].ysgjzl | occ=1 | str | sample=公路运输 | 
+  hwysfwtdysList[].yshwmc | occ=1 | str | sample=消毒液 | 
+  jsfsDm | occ=67 | str | sample=99 | 
+  jshj | occ=73 | str | sample=27648 | 
+  jshjdx | occ=73 | str | sample=贰万柒仟陆佰肆拾捌圆整 | 
+  kce | occ=66 | str | sample=0 | 
+  kjhzfpdydlzfphm | occ=3 | str | sample=26312000006815708716 | 
+  kpr | occ=73 | str | sample=桂志红 | 疑似敏感:开票人
+  kprq | occ=73 | str | sample=2026-10-27 15:31:59 | 
+  sflzfp | occ=73 | str | sample=Y | 
+  skrxm | occ=7 | str | sample=朱金福 | 疑似敏感:姓名
+  tdyslxDm | occ=2 | str | sample=04 | 
+  xfnsrlxdm | occ=73 | str | sample=1 | 
+  xhfdz | occ=72 | str | sample=北京市东城区东直门外大街48号1幢17层办公楼19A | 疑似敏感:地址
+  xmmxhs | occ=73 | str | sample=1 | 
+  xsfdh | occ=65 | str | sample=18618300427 | 疑似敏感:电话
+  xsfkhh | occ=72 | str | sample=招商银行股份有限公司北京小营支行 | 疑似敏感:开户行
+  xsfmc | occ=73 | str | sample=北京百川盈孚科技有限公司 | 
+  xsfnsrsbh | occ=73 | str | sample=91110101397743637K | 
+  xsfzh | occ=72 | str | sample=110930770810101 | 疑似敏感:账号
+== fplx=82 tickets=1094 paths=89
+  bdcjyzltdysList[].bdczldz | occ=30 | str | sample=上海市浦东新区德淳路288号 | 疑似敏感:地址
+  bdcjyzltdysList[].cqzsbh | occ=30 | str | sample=0 | 
+  bdcjyzltdysList[].kdsbz | occ=30 | str | sample=N | 
+  bdcjyzltdysList[].xh | occ=30 | str | sample=1 | 
+  bdcjyzltdysList[].zlqq | occ=30 | str | sample=2026-09-29 10:04:00 | 
+  bdcjyzltdysList[].zlqz | occ=30 | str | sample=2026-10-27 11:01:00 | 
+  bz | occ=244 | str | sample=订单号:3663494010392336  | 
+  cpyfpmxbList[].cphm | occ=23 | str | sample=辽PEQ829 | 
+  cpyfpmxbList[].ddztDm | occ=56 | str | sample=01 | 
+  cpyfpmxbList[].dyfpmxxh | occ=56 | int | sample=1 | 
+  cpyfpmxbList[].fpspdj | occ=56 | str | sample=8.609557 | 
+  cpyfpmxbList[].fpspsl | occ=56 | str | sample=23.230 | 
+  cpyfpmxbList[].je | occ=56 | int | sample=200 | 
+  cpyfpmxbList[].jydh | occ=56 | str | sample=2026102623001412721407164068 | 疑似敏感:电话
+  cpyfpmxbList[].jylsh | occ=56 | str | sample=2026102623001412721407164068 | 
+  cpyfpmxbList[].jyqh | occ=55 | str | sample=16 | 
+  cpyfpmxbList[].jyznsrsbh | occ=56 | str | sample=91130922MAEAP91A0P | 
+  cpyfpmxbList[].jyzzdmc | occ=56 | str | sample=河北燕赵驿行能源科技有限公司青县服务区加油站分公司 | 
+  cpyfpmxbList[].kpcffsDm | occ=56 | str | sample=0 | 
+  cpyfpmxbList[].xh | occ=56 | int | sample=1 | 
+  cpyfpmxbList[].zfqdDm | occ=56 | str | sample=009 | 
+  cpyfpmxbList[].zfsj1 | occ=56 | str | sample=16:46:14 | 
+  fhrxm | occ=93 | str | sample=兰琬莹 | 疑似敏感:姓名
+  fjysxx | occ=1094 | str | sample={"fjysList": []} | 
+  fpbqMap.fpkzxxMap.hkfphm | occ=1 | str | sample=26137200000052809984 | 
+  fpbqMap.fpkzxxMap.jyxxlyqdDm | occ=129 | str | sample=02 | 
+  fpbqMap.sfzsgmfyhzhbq | occ=627 | str | sample=N | 
+  fpbqMap.sfzsxsfyhzhbq | occ=580 | str | sample=N | 
+  fphm | occ=1094 | str | sample=26117000001602471688 | 
+  fppzDm | occ=1094 | str | sample=02 | 
+  gmfdh | occ=303 | str | sample=021-61832500 | 疑似敏感:电话
+  gmfdz | occ=308 | str | sample=中国(上海)自由贸易试验区金滇路55号3幢1-2层 | 疑似敏感:地址
+  gmfkhh | occ=319 | str | sample=花旗银行(中国)有限公司上海分行 | 疑似敏感:开户行
+  gmfmc | occ=1094 | str | sample=艺康（中国）投资有限公司 | 
+  gmfnsrsbh | occ=1094 | str | sample=913100006958274416 | 
+  gmfzh | occ=303 | str | sample=4040031749124209 | 疑似敏感:账号
+  hjje | occ=1094 | str | sample=47.17 | 
+  hjse | occ=1094 | str | sample=2.83 | 
+  hwxx[].dw | occ=576 | str | sample=袋 | 
+  hwxx[].fpjydj | occ=968 | str | sample=282.08 | 
+  hwxx[].fpjysl | occ=968 | str | sample=1 | 
+  hwxx[].ggxh | occ=367 | str | sample=无 | 
+  hwxx[].hwhyslwfwmc | occ=1472 | str | sample=*生产生活服务*餐饮服务 | 
+  hwxx[].je | occ=1472 | str | sample=47.17 | 
+  hwxx[].kce | occ=198 | str | sample=0 | 
+  hwxx[].se | occ=1472 | str | sample=2.83 | 
+  hwxx[].slv | occ=1472 | str | sample=0.06 | 
+  hwxx[].spfwjc | occ=1472 | str | sample=生产生活服务 | 
+  hwxx[].sphfwssflhbbm | occ=1472 | str | sample=3070401000000000000 | 
+  hwxx[].ssyhzclxDm | occ=136 | str | sample=01  | 
+  hwxx[].xh | occ=1472 | str | sample=1 | 
+  hwxx[].xmmc | occ=1472 | str | sample=餐饮服务 | 
+  jsfsDm | occ=490 | str | sample=99 | 
+  jshj | occ=1094 | str | sample=50 | 
+  jshjdx | occ=1094 | str | sample=伍拾圆整 | 
+  kce | occ=467 | str | sample=0 | 
+  kjhzfpdydlzfphm | occ=14 | str | sample=26332000008830826626 | 
+  kpr | occ=1094 | str | sample=杨慧良 | 疑似敏感:开票人
+  kprq | occ=1094 | str | sample=2026-10-27 19:18:13 | 
+  lkysfwtdysList[].cfd | occ=55 | str | sample=新洋路|腾瑞万绿花园-南门(主路) | 
+  lkysfwtdysList[].chuxrq | occ=55 | str | sample=2026-10-26 00:00:00 | 
+  lkysfwtdysList[].cxr | occ=55 | str | sample=欧楚豪 | 
+  lkysfwtdysList[].cxrzjlxDm | occ=55 | str | sample=201 | 
+  lkysfwtdysList[].ddd | occ=55 | str | sample=潮安区|肯德基(古巷镇古二店) | 
+  lkysfwtdysList[].jtgjlxDm | occ=55 | str | sample=5 | 
+  lkysfwtdysList[].sfzjhm | occ=55 | str | sample=430681200503020116 | 疑似敏感:证件号
+  lkysfwtdysList[].xh | occ=55 | str | sample=1 | 
+  lkysfwtdysList[].zwdj | occ=46 | str | sample=  | 
+  sflzfp | occ=1094 | str | sample=Y | 
+  skrxm | occ=92 | str | sample=陈敬龙 | 疑似敏感:姓名
+  tdyslxDm | occ=401 | str | sample=09 | 
+  txftdysList[].cllxDm | occ=65 | str | sample=02 | 
+  txftdysList[].cllxmc | occ=65 | str | sample=客车 | 
+  txftdysList[].cphm | occ=65 | str | sample=冀R91V31 | 
+  txftdysList[].je | occ=65 | str | sample=0.87 | 
+  txftdysList[].se | occ=65 | str | sample=0.08 | 
+  txftdysList[].sl1 | occ=65 | str | sample=0.09 | 
+  txftdysList[].txrqq | occ=65 | str | sample=2026-10-26 00:00:00 | 
+  txftdysList[].txrqz | occ=65 | str | sample=2026-10-26 00:00:00 | 
+  txftdysList[].xh | occ=65 | str | sample=1 | 
+  txftdysList[].xmmc | occ=65 | str | sample=通行费 | 
+  xfnsrlxdm | occ=1094 | str | sample=1 | 
+  xhfdz | occ=1069 | str | sample=北京市大兴区阜顺南路6号院1号楼1层203室 | 疑似敏感:地址
+  xmmxhs | occ=1094 | str | sample=1 | 
+  xsfdh | occ=1040 | str | sample=4009107107 | 疑似敏感:电话
+  xsfkhh | occ=1049 | str | sample=中国银行股份有限公司北京中银大厦支行 | 疑似敏感:开户行
+  xsfmc | occ=1094 | str | sample=北京茵赫餐饮管理有限公司 | 
+  xsfnsrsbh | occ=1094 | str | sample=91110105MA01MEGB88 | 
+  xsfzh | occ=1055 | str | sample=340256696850 | 疑似敏感:账号

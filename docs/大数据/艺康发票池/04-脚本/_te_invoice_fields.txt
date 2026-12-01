@@ -1,0 +1,127 @@
+===== 3-r_invoice =====
+1 | 发票主键 | invoice_id | STRING | 是 | UUID，uuid()生成 | bb0e8400-... | PK
+2 | 报销单表头主键 | report_header_id | STRING | 是 | 外键→r_report_header.report_header_id | 550e8400-... | FK → r_report_header.report_header_id
+3 | 发票票种 | invoice_type | STRING | 是 | OCR识别票种 | 电子发票（铁路电子客票） | 
+4 | 票据大类 | invoice_category | STRING | 是 | 增值税电子/增值税纸质/非增值税；取值见状态字典 | 增值税电子发票 | 
+5 | 是否电子发票 | is_electronic | BOOLEAN | 否 | 是否电子发票；true=电子发票，false=非电子发票 |  | 
+6 | 发票唯一键 | invoice_unique_key | VARCHAR(64) | 否 | 发票代码+发票号码；数电票可仅用号码。查重用，DB不加唯一约束 | 26119121152003628786 | 
+7 | 发票号码 | invoice_number | VARCHAR(32) | 是 | 8位传统票或20位数电票 | 26119121152003628786 | 
+8 | 发票代码 | invoice_code | VARCHAR(32) | 否 | 传统票11/12位；数电票为空 |  | 
+9 | 开票日期 | invoice_date | DATE | 是 | 发票票面开票日期 | 2026-05-14 | 
+10 | 购买方名称 | buyer_name | STRING | 否 | 抬头校验 | 艺康（中国）投资有限公司北京分公司 | 
+11 | 购买方税号 | buyer_tax_id | VARCHAR(32) | 否 | 统一社会信用代码/纳税人识别号 | 91110105562060187F | 
+12 | 销售方名称 | seller_name | STRING | 否 | 与费用行商户名匹配 | 北京市地铁运营有限公司 | 
+13 | 销售方税号 | seller_tax_id | VARCHAR(32) | 否 | 统一社会信用代码/纳税人识别号 | 91110000744706305W | 
+14 | 项目/货物名称 | item_name | STRING | 否 | 项目名称/货物或应税劳务名称 | *运输服务*乘车费 | 
+15 | 规格型号 | specification_model | STRING | 否 | 商品明细 |  | 
+16 | 单位 | unit | STRING | 否 | 商品明细 |  | 
+17 | 数量 | quantity | DECIMAL(18,4) | 否 | 商品明细 | 1 | 
+18 | 单价 | unit_price | DECIMAL(18,6) | 否 | 商品明细 | 9.710000 | 
+19 | 金额（不含税） | amount_excluding_tax | DECIMAL(18,2) | 否 | 商品明细金额 | 9.71 | 
+20 | 税率/征收率 | tax_rate | STRING | 否 | 原始文本如1%/3%/6%/9%/免税 | 3% | 
+21 | 税额 | tax_amount | DECIMAL(18,2) | 否 | 商品明细税额 | 0.29 | 
+22 | 合计金额 | subtotal_amount | DECIMAL(18,2) | 否 | 票面合计金额 | 9.71 | 
+23 | 合计税额 | subtotal_tax_amount | DECIMAL(18,2) | 否 | 票面合计税额 | 0.29 | 
+24 | 价税合计（小写） | total_amount | DECIMAL(18,2) | 是 | 与费用行金额匹配核心字段 | 10.00 | 
+25 | 价税合计（大写） | total_amount_cn | STRING | 否 | 价税合计大写 | 壹拾圆整 | 
+26 | 备注 | remarks | STRING | 否 | 发票备注栏 |  | 
+27 | 收款人 | payee | STRING | 否 | 增值税发票票面 | 王玉霞 | 
+28 | 复核 | reviewer | STRING | 否 | 增值税发票票面 | 王秀娟 | 
+29 | 开票人 | drawer | STRING | 否 | 增值税发票票面 | 韩湘 | 
+30 | 机器编号 | machine_number | VARCHAR(32) | 否 | 增值税电子发票票面 | 499098712810 | 
+31 | 校验码 | check_code | VARCHAR(64) | 否 | 增值税电子发票票面 | 16827783886437830955 | 
+32 | 购买方地址电话 | buyer_address_phone | STRING | 否 | 增值税纸质/电子发票 |  | 
+33 | 购买方开户行及账号 | buyer_bank_account | STRING | 否 | 增值税纸质/电子发票 |  | 
+34 | 销售方地址电话 | seller_address_phone | STRING | 否 | 增值税纸质/电子发票 | 北京市西城区西直门外大街2号;62293806 | 
+35 | 销售方开户行及账号 | seller_bank_account | STRING | 否 | 增值税纸质/电子发票 | 中国建设银行前门支行;11001005100053004268 | 
+36 | 密码区 | password_area | STRING | 否 | 增值税纸质发票票面 |  | 
+37 | 发票专用章 | invoice_seal | STRING | 否 | OCR原始文本如存在/未识别 | 存在 | 
+38 | 监制章 | supervision_seal | STRING | 否 | OCR原始文本 | 存在 | 
+39 | 二维码 | qr_code | STRING | 否 | OCR原始文本 | 存在 | 
+40 | 收款单盖章 | receipt_stamp | STRING | 否 | 手撕票等OCR原始文本 | 存在 | 
+41 | 税务监制机关 | tax_supervision_authority | STRING | 否 | 铁路电子客票等 | 国家税务总局 | 
+42 | 旅客/出行人姓名 | traveler_name | STRING | 否 | 铁路/航空/公共交通票据 | 朱博明 | 
+43 | 有效身份证号 | traveler_id_no | STRING | 否 | 铁路/航空票据，需脱敏 | 1101021985****1512 | 
+44 | 乘车/乘机/出行日期 | travel_date | DATE | 否 | 交通票据出行日期 | 2026-05-13 | 
+45 | 出发地/出发站 | departure | STRING | 否 | 铁路/航空/公共交通 | 北京西站 | 
+46 | 到达地/到达站 | arrival | STRING | 否 | 铁路/航空/公共交通 | 郑州东站 | 
+47 | 交通工具类型 | transport_type | STRING | 否 | 火车/飞机/出租车等；取值见状态字典 | 火车 | 
+48 | 车次/航班号 | transport_number | STRING | 否 | 铁路车次或航空航班号 | G339 | 
+49 | 开车/起飞时间 | departure_time | STRING | 否 | 铁路开车或航空起飞时间原始文本 | 09:05开 | 
+50 | 座位/舱位等级 | seat_class | STRING | 否 | 二等座/E舱等 | 二等座 | 
+51 | 电子客票号 | e_ticket_number | VARCHAR(64) | 否 | 铁路电子客票字段 | 2115292086051298321492026 | 
+52 | 票价 | fare_amount | DECIMAL(18,2) | 否 | 铁路/航空票价 | 371.00 | 
+53 | 承运人 | carrier | STRING | 否 | 航空行程单 | 吉祥 | 
+54 | 国内国际标识 | domestic_international_flag | STRING | 否 | 国内/国际；取值见状态字典 | 国内 | 
+55 | 客票级别/客票类别 | ticket_class | STRING | 否 | 航空行程单 | E | 
+56 | 免费行李 | free_baggage | STRING | 否 | 航空行程单（带单位文本） | 20KG | 
+57 | 燃油附加费 | fuel_surcharge | DECIMAL(18,2) | 否 | 航空行程单 | 137.61 | 
+58 | 民航发展基金 | aviation_fund | DECIMAL(18,2) | 否 | 航空行程单 | 50.00 | 
+59 | 其他税费 | other_taxes | DECIMAL(18,2) | 否 | 航空行程单 | 0.00 | 
+60 | 航空增值税税率 | aviation_vat_rate | STRING | 否 | 航空行程单原始文本如9% | 9% | 
+61 | 航空增值税税额 | aviation_vat_amount | DECIMAL(18,2) | 否 | 航空行程单 | 50.37 | 
+62 | 保险费 | insurance_fee | DECIMAL(18,2) | 否 | 航空行程单 | 0.00 | 
+63 | 销售网点代号 | sales_agent_code | STRING | 否 | 航空行程单 | NKG390/08351943 | 
+64 | 填开单位 | issuing_unit | STRING | 否 | 航空行程单 | 上海携程宏睿国际旅行社有限公司南京分公司 | 
+65 | 填开日期 | issuing_date | DATE | 否 | 航空行程单 | 2026-06-18 | 
+66 | 车号 | vehicle_number | STRING | 否 | 出租车/手撕票 | 鲁BL2698 | 
+67 | 证号 | certificate_number | STRING | 否 | 出租车/手撕票 | 001307FFFFF | 
+68 | 上车时间 | boarding_time | STRING | 否 | 出租车票原始时间文本 | 10:53:00 | 
+69 | 下车时间 | alighting_time | STRING | 否 | 出租车票原始时间文本 | 11:16:00 | 
+70 | 里程 | mileage | STRING | 否 | 出租车票（带单位文本） | 23.7 Km | 
+71 | 等候时间 | waiting_time | STRING | 否 | 出租车票 | 00:03:01 | 
+72 | 出租车单价 | taxi_unit_price | STRING | 否 | 出租车票（带单位文本） | 3.75元/km | 
+73 | 票面金额（大写） | face_amount_cn | STRING | 否 | 定额票/手撕票大写 | 壹佰元整 | 
+74 | 票面金额（小写） | face_amount | DECIMAL(18,2) | 否 | 定额票/手撕票小写 | 85.00 | 
+75 | 来源页码 | source_page | INT | 否 | 该发票在PDF中的页码 | 3 | 
+76 | 文件引用 | file_ref | STRING | 否 | 原始文件/页面存储路径 | /concur/pdf/48D32A4B.../page3 | 
+77 | OCR状态 | ocr_status | STRING | 否 | 未解析/已解析/解析失败；取值见状态字典 | 已解析 | 需要人工确认
+78 | OCR置信度 | ocr_confidence | DECIMAL(5,2) | 否 | 发票字段级OCR置信度 | 98.50 | 
+79 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+80 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+===== 1-r_report_header =====
+1 | 报销单表头主键 | report_header_id | STRING | 是 | UUID，uuid()生成，系统内部主键 | 550e8400-e29b-41d4-a716-446655440000 | PK
+2 | 报销单编号 | report_id | VARCHAR(64) | 是 | Concur/PDF报销单编号（=PDF文件名）；业务字段，不加唯一约束，允许重复入库支持更新 | 48D32A4B9720404C92E4 | 
+3 | 报销单名称 | report_name | STRING | 是 | PDF表头 | 2026年5月费用报销 | 
+4 | 员工姓名 | employee_name | STRING | 是 | PDF表头 | Zhu Boming | 
+5 | 员工编号 | employee_id | VARCHAR(32) | 是 | PDF表头 | 20393078 | 
+6 | 政策 | policy | STRING | 否 | PDF表头 | CN Combined Policy | 
+7 | 商务用途 | business_purpose | STRING | 否 | PDF表头 | 出差报销 | 
+8 | 报销单日期 | report_date | DATE | 是 | PDF表头 | 2026-05-14 | 
+9 | 审批状态 | approval_status | STRING | 是 | PDF表头原始文本；取值见状态字典 | 已审批 | 
+10 | 付款状态 | payment_status | STRING | 是 | PDF表头原始文本；取值见状态字典 | 已安排付款 | 
+11 | 货币 | currency | STRING | 是 | PDF表头原始文本 | 中国，人民币元 | 
+12 | 报销单总金额 | report_total | DECIMAL(18,2) | 是 | PDF汇总段 | 848.60 | 
+13 | 私人费用 | personal_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+14 | 申报总金额 | claimed_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+15 | 审批金额 | approved_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+16 | 员工金额 | employee_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+17 | 公司卡金额 | corp_card_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+18 | 公司支付总金额 | corp_payment_total | DECIMAL(18,2) | 否 | PDF汇总段 | 848.60 | 
+19 | 公司支付金额 | corp_payment_amount | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+20 | 公司卡消费的私人费用金额 | corp_card_personal | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+21 | 个人垫付总金额 | personal_paid_total | DECIMAL(18,2) | 否 | PDF汇总段 | 0.00 | 
+22 | 签收状态 | receipt_status | INT | 是 | 签收状态；0-待确认，1-待签收，2-已签收，3-签收失败，4-无需签收；结构化数据入库后默认0待确认，由其他系统执行签收动作后更新；取值见状态字典 | 0 | 
+23 | 签收人 | receipt_user | STRING | 否 | 签收操作人姓名；签收状态为1-已签收时填写 |  | 
+24 | 签收时间 | receipt_time | TIMESTAMP | 否 | 签收操作时间 |  | 
+25 | 无需签收原因 | no_receipt_reason | STRING | 否 | 无需签收原因；当签收状态为4无需签收时记录原因 |  | 
+26 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+27 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+===== 2-r_report_item =====
+1 | 费用明细主键 | report_item_id | STRING | 是 | UUID，uuid()生成 | 660e8400-... | PK
+2 | 报销单表头主键 | report_header_id | STRING | 是 | 外键→r_report_header.report_header_id | 550e8400-... | FK → r_report_header.report_header_id
+3 | 行序号 | line_no | INT | 是 | PDF内行顺序，从1开始 | 1 | 
+4 | 付款日期 | transaction_date | DATE | 是 | PDF费用明细行 | 2026-05-13 | 
+5 | 费用类别 | expense_type | STRING | 是 | PDF列Expense Type，如火车/晚餐/出租车 | 火车 | 
+6 | 费用用途 | business_purpose | STRING | 否 | PDF列Business Purpose | 出差报销 | 
+7 | 商户名称 | merchant_name | STRING | 否 | PDF列商户名称 | 中国铁路 | 
+8 | 供应商名字 | vendor_name | STRING | 否 | PDF列供应商名字 |  | 
+9 | 城市 | city | STRING | 否 | PDF列城市 | 北京 | 
+10 | 付款类型 | payment_type | STRING | 否 | Out of Pocket/Company Card；取值见状态字典 | Out of Pocket | 
+11 | 外币金额 | foreign_amount | DECIMAL(18,2) | 否 | PDF列外币金额 |  | 
+12 | 金额 | amount | DECIMAL(18,2) | 是 | PDF列金额（本币） | 371.00 | 
+13 | 分摊 | allocation | STRING | 否 | PDF分摊段原始文本，多条分摊拼成一个字符串 | 100.00% (CNY 21.50) CN10-CN10601410 | 
+14 | 参会人 | attendees | STRING | 否 | PDF Attendees段原始文本，多人拼成一个字符串 | Hongwei Ma, Account Manager, (CHN) Nalco; Qiwei Zhang, Manager, TPCC | 
+15 | 备注 | comment | STRING | 否 | PDF Comment段原始文本，含作者+日期+内容 | Chang Randi (2026-04-30): 实验室恒温恒湿门牌 | 
+16 | 创建时间 | created_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
+17 | 更新时间 | updated_at | TIMESTAMP | 是 |  | 2026-08-07 10:00:00 | 
