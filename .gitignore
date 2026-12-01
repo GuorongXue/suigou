@@ -8,3 +8,8 @@ archive/
 out/
 
 .claude/settings.local.json
+
+# Python 缓存与 Office 锁文件
+__pycache__/
+*.pyc
+~$*
