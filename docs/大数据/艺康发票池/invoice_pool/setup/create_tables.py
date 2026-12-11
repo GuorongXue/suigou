@@ -4,7 +4,7 @@
 # MAGIC
 # MAGIC WF-A 运行前提：安全 STG、包级台账、两张参照表。重复运行安全（createIfNotExists / 参照数据 MERGE）。
 # MAGIC 同时创建 WF-D 历史标准发票表和 WF-B T&E 标准引用表；已存在的表不自动迁移字段。
-# MAGIC 注意：此处列结构为最小可运行版，正式 DDL 以获批的表与字段详细设计为准。
+# MAGIC 注意：列结构以《WF-C状态变更开发及下游对接说明》02-06/08/14/15 页目标契约为准；请求表为精确重建，运行会清空请求历史。
 # MAGIC 环境在 Constants.ENV 切换。
 
 # COMMAND ----------
@@ -926,7 +926,7 @@ print(f"视图就绪: {STG_DB}.iih_ops_ingest_batch_v")
 # MAGIC %md
 # MAGIC ## 5. DWS 核心与税检/结果码参照
 # MAGIC 本节建 iih_ref_tax_rule / iih_ref_result_code（客户附表A/B原文种子）、iih_invoice_summary（核心汇总表）及 WF-C 的
-# MAGIC iih_occupy_request（请求通道）/ iih_occupy_result（动作日志）。WF-C 契约仍为 V0.1 草案，不导入历史已占清单，不提供释放入口。
+# MAGIC iih_occupy_request（请求通道，目标契约18列）/ iih_occupy_result（动作日志）。请求表精确重建会清空历史；POST/RELEASE/VOID 处理逻辑尚未实现。
 # MAGIC 种子内容=《艺康发票池-税检规则与结果码.xlsx》原文转录，不是我方新拟规则；te_type/te_action 为 NULL 表示该规则对
 # MAGIC T&E 轨道“不启用”（规则6、14），不是遗漏。
 
@@ -1094,12 +1094,33 @@ DWS_SUMMARY_COLUMNS = [
     ("is_deleted", T.BooleanType(), "受控失效标记；本脚本不主动置真"),
     ("record_hash", T.StringType(), "本记录内容摘要（排除occupancy_*与管理时间戳），用于判断是否需要更新"),
     ("source_invoice_key", T.StringType(), "主来源原始数电发票号码，未加工；来源：DWD票头 source_invoice_key原样透传"),
+    # WF-C 目标契约新增状态列（追加在末尾，兼容已存在表的 ADD COLUMNS 迁移）
+    ("posting_status", T.StringType(), "当前确认状态：NOT_POSTED未确认/POSTED已确认/UNKNOWN历史未对齐；T&E表示审批确认，不强制存在凭证"),
+    ("voucher_no", T.StringType(), "当前凭证号原文；来自本周期成功POST，允许连接符拼接多号；释放后NULL"),
+    ("posting_date", T.DateType(), "当前入账日期；来自本周期POST，T&E未提交则NULL，释放后NULL"),
+    ("approval_result", T.StringType(), "当前T&E审核结果；本周期成功POST为APPROVED，释放后NULL"),
+    ("approval_time", T.TimestampType(), "当前T&E审批时间；原表审批时间原样提交，释放后NULL"),
+    ("invalid_status", T.StringType(), "受控作废状态：ACTIVE未作废/VOID作废终态；区别于官方原始状态"),
+    ("invalid_reason_code", T.StringType(), "作废或冲红类别：VOIDED_BY_SOURCE/RED_REVERSED_BY_SOURCE"),
+    ("invalidated_at", T.TimestampType(), "受控作废提交时间；由WF-C成功提交时记录，不虚构业务生效时间"),
+    ("invalid_event_id", T.StringType(), "作废事件ID；追溯作废回执，不隐式释放占用"),
 ]
 summary_builder = (DeltaTable.createIfNotExists(spark)
     .tableName(f"{DWS_DB}.{INVOICE_SUMMARY_TBL}").comment(DWS_SUMMARY_COMMENT))
 for column_name, column_type, column_comment in DWS_SUMMARY_COLUMNS:
     summary_builder = summary_builder.addColumn(column_name, column_type, comment=column_comment)
 summary_builder.execute()
+
+# 已存在表补列（追加在末尾，与 DWS_SUMMARY_COLUMNS 尾部一致）；不删表、不改存量值
+SUMMARY_ADDED_COLUMNS = ("posting_status", "voucher_no", "posting_date", "approval_result", "approval_time",
+                         "invalid_status", "invalid_reason_code", "invalidated_at", "invalid_event_id")
+existing_summary_columns = set(spark.table(f"{DWS_DB}.{INVOICE_SUMMARY_TBL}").columns)
+for column_name, column_type, column_comment in DWS_SUMMARY_COLUMNS:
+    if column_name in SUMMARY_ADDED_COLUMNS and column_name not in existing_summary_columns:
+        escaped = column_comment.replace("'", "''")
+        spark.sql(f"ALTER TABLE {DWS_DB}.{INVOICE_SUMMARY_TBL} ADD COLUMNS "
+                  f"({column_name} {column_type.simpleString()} COMMENT '{escaped}')")
+        print(f"汇总补列：{column_name}")
 
 actual_summary_schema = spark.table(f"{DWS_DB}.{INVOICE_SUMMARY_TBL}").schema
 expected_summary_schema = T.StructType([T.StructField(name, data_type) for name, data_type, _ in DWS_SUMMARY_COLUMNS])
@@ -1114,26 +1135,31 @@ print("DWS核心汇总表就绪；未写业务数据")
 
 # MAGIC %md
 # MAGIC ### WF-C 占用请求表 / 动作日志表
-# MAGIC 请求表13列沿用占用契约：业务端追加9列（显式 row_status=PENDING），WF-C 仅回写 row_status/result_detail/processed_at/processed_by_run_id；
-# MAGIC invoice_id 是来源行标识，不是全池ID。日志表只增不改，event_id+log_phase 逻辑唯一。均无自动清理。
+# MAGIC 请求表目标契约18列：入口写16列（含 operation_type/source_event_id/expected_occupancy_event_id 等），WF-C 回填 row_status/processed_at/processed_by_run_id；
+# MAGIC invoice_id 是来源业务发票ID，不是全池ID。请求表精确重建会清空历史；日志表只增不改，event_id+log_phase 逻辑唯一。
 # MAGIC Unity Catalog 无列级写权限，不得给不可信调用方直接 MODIFY；须经受控入口追加请求。
 
 # COMMAND ----------
 
 WFC_REQUEST_COLUMNS = [
-    ("request_id", T.StringType(), "请求批次号；业务端生成，同一业务重试沿用"),
-    ("source_system", T.StringType(), "申请来源系统；须与受权调用方配置一致"),
-    ("business_type", T.StringType(), "业务类型"),
-    ("doc_id", T.StringType(), "申请业务单据号"),
-    ("voucher_no", T.StringType(), "凭证号，可空"),
-    ("invoice_no", T.StringType(), "申请票号"),
-    ("invoice_code", T.StringType(), "发票代码；传统票必需，保留前导零"),
-    ("invoice_id", T.StringType(), "源系统发票行标识，不是全池票据键"),
-    ("submitted_at", T.TimestampType(), "提交时间；同批裁决顺序依据"),
-    ("row_status", T.StringType(), "处理状态：PENDING/SUCCESS/CONFLICT/NOT_FOUND/CHECK_INCOMPLETE/NOT_ELIGIBLE/INVALID_REQUEST；WF-C回写"),
-    ("result_detail", T.StringType(), "结果说明JSON；WF-C回写，不含敏感值"),
-    ("processed_at", T.TimestampType(), "处理时间；WF-C回写，成功须在权威占用提交后"),
-    ("processed_by_run_id", T.StringType(), "处理运行标识；WF-C回写"),
+    ("request_id", T.StringType(), "请求批次号；全部动作必填，一批可多票，不是逐行幂等键"),
+    ("source_system", T.StringType(), "来源系统；全部动作必填；TE已有，DIRECT/INDIRECT/AGENCY为示例编码，不是已冻结客户码"),
+    ("doc_id", T.StringType(), "原占用归属ID；T&E承载report_id，其他业务用单据ID或原ACQUIRE的request_id；后续POST/RELEASE原样回填"),
+    ("voucher_no", T.StringType(), "凭证号（支持原拼接文本）；直采/间采/代理费POST必填，T&E为NULL"),
+    ("invoice_no", T.StringType(), "标准发票号码；全部动作必填；禁止数值类型和科学计数法"),
+    ("invoice_code", T.StringType(), "标准发票代码；传统票必填，20位数电票NULL"),
+    ("invoice_id", T.StringType(), "来源业务发票ID；直采/间采为SharePoint内部发票ID，T&E/代理费不强制；非pool_invoice_id"),
+    ("submitted_at", T.TimestampType(), "首次提交时间；全部动作必填，业务重试原样复用，不重新取current_timestamp"),
+    ("operation_type", T.StringType(), "操作类型：ACQUIRE占用/POST确认/RELEASE释放/VOID作废；新行必填，未知拒绝"),
+    ("source_event_id", T.StringType(), "逐行来源动作ID；source_system+source_event_id唯一标识一个请求项，不可跨票/跨动作/跨凭证行复用"),
+    ("expected_occupancy_event_id", T.StringType(), "本次占用回执标识；POST/RELEASE必填，原ACQUIRE成功回执result_occupancy_event_id原样回填；ACQUIRE/VOID为NULL"),
+    ("operation_reason_code", T.StringType(), "操作原因码；RELEASE/VOID必填，ACQUIRE/POST为NULL"),
+    ("approval_result", T.StringType(), "T&E审批确认；T&E POST必填APPROVED，拒绝走RELEASE；其他动作为NULL"),
+    ("approval_time", T.TimestampType(), "T&E审批时间；T&E POST必填，其他业务NULL"),
+    ("posting_date", T.DateType(), "凭证记账日；凭证型POST必填，T&E无凭证NULL"),
+    ("row_status", T.StringType(), "逐行处理状态；业务首次写PENDING，其后仅WF-C修改"),
+    ("processed_at", T.TimestampType(), "处理确认时间；业务不填，PENDING为NULL"),
+    ("processed_by_run_id", T.StringType(), "处理Run ID；业务不填，排障用，不作幂等键"),
 ]
 WFC_LOG_COLUMNS = [
     ("request_batch_id", T.StringType(), "对应请求批次"),
@@ -1162,18 +1188,32 @@ WFC_LOG_COLUMNS = [
     ("decision_json", T.StringType(), "当时判定结果，重放时直接复用"),
     ("data_version", T.StringType(), "判定时核心汇总版本"),
 ]
-for table_name, columns, table_comment in (
-        (OCCUPY_REQUEST_TBL, WFC_REQUEST_COLUMNS, "WF-C占用请求通道：业务端追加9列，WF-C回写4列；无自动清理"),
-        (OCCUPY_RESULT_TBL, WFC_LOG_COLUMNS, "WF-C占用动作日志：只增不改，event_id+log_phase逻辑唯一；INTENT固定请求摘要，OUTCOME确认提交后记录")):
-    table_builder = DeltaTable.createIfNotExists(spark).tableName(f"{DWS_DB}.{table_name}").comment(table_comment)
-    for column_name, column_type, column_comment in columns:
-        table_builder = table_builder.addColumn(column_name, column_type, comment=column_comment)
-    table_builder.execute()
-    expected_schema = T.StructType([T.StructField(name, data_type) for name, data_type, _ in columns])
-    if spark.table(f"{DWS_DB}.{table_name}").schema.simpleString() != expected_schema.simpleString():
-        raise ValueError(f"{table_name} 与字段字典不一致，停止，不自动迁移")
-    for column_name, _, column_comment in columns:
-        spark.sql(f"ALTER TABLE {DWS_DB}.{table_name} ALTER COLUMN {column_name} COMMENT '{column_comment.replace(chr(39), chr(39) * 2)}'")
+# 请求表：目标契约18列，精确重建（会清空现有请求历史，须在业务低峰执行）
+spark.sql(f"DROP VIEW IF EXISTS {DWS_DB}.v_invoice_occupy_receipt")  # 运维 DDL 例外
+request_builder = (DeltaTable.createOrReplace(spark)
+    .tableName(f"{DWS_DB}.{OCCUPY_REQUEST_TBL}")
+    .comment("WF-C占用请求通道（目标契约18列）：入口写16列，WF-C回填2列；释放后请求历史仍保留"))
+for column_name, column_type, column_comment in WFC_REQUEST_COLUMNS:
+    request_builder = request_builder.addColumn(column_name, column_type, comment=column_comment)
+request_builder.execute()
+expected_request_schema = T.StructType([T.StructField(name, data_type) for name, data_type, _ in WFC_REQUEST_COLUMNS])
+if spark.table(f"{DWS_DB}.{OCCUPY_REQUEST_TBL}").schema.simpleString() != expected_request_schema.simpleString():
+    raise ValueError(f"{OCCUPY_REQUEST_TBL} 与字段字典不一致，停止")
+for column_name, _, column_comment in WFC_REQUEST_COLUMNS:
+    spark.sql(f"ALTER TABLE {DWS_DB}.{OCCUPY_REQUEST_TBL} ALTER COLUMN {column_name} COMMENT '{column_comment.replace(chr(39), chr(39) * 2)}'")
+
+# 动作日志表：只增不改，保持幂等
+log_builder = (DeltaTable.createIfNotExists(spark)
+    .tableName(f"{DWS_DB}.{OCCUPY_RESULT_TBL}")
+    .comment("WF-C占用动作日志：只增不改，event_id+log_phase逻辑唯一；INTENT固定请求摘要，OUTCOME确认提交后记录"))
+for column_name, column_type, column_comment in WFC_LOG_COLUMNS:
+    log_builder = log_builder.addColumn(column_name, column_type, comment=column_comment)
+log_builder.execute()
+expected_log_schema = T.StructType([T.StructField(name, data_type) for name, data_type, _ in WFC_LOG_COLUMNS])
+if spark.table(f"{DWS_DB}.{OCCUPY_RESULT_TBL}").schema.simpleString() != expected_log_schema.simpleString():
+    raise ValueError(f"{OCCUPY_RESULT_TBL} 与字段字典不一致，停止，不自动迁移")
+for column_name, _, column_comment in WFC_LOG_COLUMNS:
+    spark.sql(f"ALTER TABLE {DWS_DB}.{OCCUPY_RESULT_TBL} ALTER COLUMN {column_name} COMMENT '{column_comment.replace(chr(39), chr(39) * 2)}'")
 
 spark.sql(f"""
 CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_occupancy_reconcile AS
@@ -1246,6 +1286,14 @@ CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_precheck AS
 WITH facts AS (
 SELECT s.*,
        h.invoice_datetime,
+       h.verify_evidence_record_id,
+       h.verify_input_hash,
+       h.official_status_source,
+       h.official_status_record_id,
+       h.official_snapshot_loaded_at,
+       h.is_void,
+       h.is_reversed,
+       ar.occupy_invoice_id,
        CASE WHEN s.official_invoice_status_code IN ({policy_values('denied')})
                   OR s.official_abnormal_status IN ({policy_values('abnormal_denied')})
                   OR s.red_lock_flag IN ({policy_values('red_lock_denied')})
@@ -1258,9 +1306,32 @@ SELECT s.*,
                   AND (coalesce(trim(s.red_lock_flag), '') = '' OR s.red_lock_flag IN ({policy_values('red_lock_clear')})))
                  OR (h.official_invoice_status = '正常' AND h.is_void = false AND h.is_reversed = false))
             THEN true ELSE false END AS official_confirmed,
-         coalesce(h.linked_red_invoice_count, 0) AS linked_red_count
+       coalesce(h.linked_red_invoice_count, 0) AS linked_red_count,
+       array_union(array_union(
+           array_distinct(transform(filter(s.items, x -> x.tax_rate_decimal IS NOT NULL), x -> x.tax_rate_decimal)),
+           array_distinct(transform(filter(s.items, x -> x.tax_rate_expression RLIKE '^[0-9]+(\\.[0-9]+)?%$'),
+                                    x -> cast(cast(regexp_replace(x.tax_rate_expression, '%', '') AS decimal(16,6)) / 100 AS decimal(16,6))))
+       ), array_distinct(transform(filter(s.items, x -> x.tax_rate_expression RLIKE '^[0-9]+(\\.[0-9]+)?$'),
+                                    x -> cast(x.tax_rate_expression AS decimal(16,6))))) AS rate_values,
+       array_distinct(transform(filter(s.items, x -> x.tax_rate_expression IS NOT NULL
+                                    AND trim(x.tax_rate_expression) <> ''
+                                    AND NOT (x.tax_rate_expression RLIKE '^[0-9]+(\\.[0-9]+)?%?$')),
+                              x -> trim(x.tax_rate_expression))) AS rate_special
 FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
 LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LEFT JOIN (
+    SELECT request_id, invoice_no, invoice_code, min(invoice_id) AS occupy_invoice_id
+    FROM {DWS_DB}.{OCCUPY_REQUEST_TBL}
+    WHERE operation_type = 'ACQUIRE' AND row_status = 'SUCCESS'
+    GROUP BY request_id, invoice_no, invoice_code
+) ar ON ar.request_id = s.occupy_request_id
+     AND ar.invoice_no = s.invoice_number
+     AND (ar.invoice_code = s.invoice_code OR (ar.invoice_code IS NULL AND s.invoice_code IS NULL))
+), rates AS (
+SELECT f.*,
+       CASE WHEN rate_values IS NULL THEN 0 ELSE size(rate_values) END AS rate_value_count,
+       CASE WHEN rate_special IS NULL THEN 0 ELSE size(rate_special) END AS rate_special_count
+FROM facts f
 ), evaluated AS (
 SELECT f.*,
        concat_ws('|',
@@ -1280,7 +1351,7 @@ SELECT f.*,
            CASE WHEN coalesce(verify_status, '') <> 'VERIFIED' THEN 'VERIFICATION_INCOMPLETE' END
        ) AS unusable_reasons,
        concat_ws('|', CASE WHEN NOT official_confirmed THEN 'OFFICIAL_STATUS_NOT_CHECKED' END) AS warnings
-FROM facts f
+FROM rates f
 ), tax_evaluated AS (
 SELECT e.*,
        concat_ws('|', nullif(unusable_reasons, ''),
@@ -1299,31 +1370,168 @@ SELECT
     company_code, invoice_id AS pool_invoice_id, invoice_key,
        invoice_number AS invoice_no, invoice_code, invoice_date, invoice_datetime,
        invoice_query_type_code, invoice_document_type_code, invoice_type_name,
-       seller_name, seller_tax_id, buyer_name, buyer_tax_id, total_amount, currency_code,
+       seller_name, seller_tax_id, buyer_name, buyer_tax_id,
+       amount_excluding_tax, tax_amount, total_amount, currency_code,
+       CASE WHEN rate_value_count = 1 AND rate_special_count = 0
+                 THEN concat(cast(round(rate_values[0] * 100, 4) AS string), '%')
+            WHEN rate_value_count = 0 AND rate_special_count = 1 THEN rate_special[0]
+            WHEN rate_value_count = 0 AND rate_special_count = 0 THEN NULL
+            ELSE concat_ws('、', array_union(rate_special,
+                 transform(rate_values, v -> concat(cast(round(v * 100, 4) AS string), '%'))))
+       END AS tax_rate,
+       CASE WHEN rate_value_count = 0 AND rate_special_count = 0 THEN 'UNKNOWN'
+            WHEN rate_value_count + rate_special_count = 1 THEN 'SINGLE'
+            ELSE 'MULTIPLE' END AS tax_rate_status,
+       CASE WHEN rate_value_count = 1 AND rate_special_count = 0 THEN rate_values[0] ELSE NULL END AS tax_rate_decimal,
        is_blue_invoice, official_invoice_status_code, official_abnormal_status, red_lock_flag, official_status_checked_at,
        CASE WHEN official_known_bad OR linked_red_count > 0 THEN 'ABNORMAL'
             WHEN official_confirmed THEN 'NORMAL' ELSE 'UNKNOWN' END AS invoice_status,
-             verify_status, verify_basis,
-         tax_status_purchase, tax_flag_purchase, tax_status_te, tax_flag_te, tax_results,
+       CASE WHEN linked_red_count > 0 THEN 'LINKED_RED_INVOICE'
+            WHEN official_known_bad THEN 'KNOWN_BAD_STATUS'
+            WHEN official_confirmed AND official_status_checked_at IS NOT NULL
+                 AND official_invoice_status_code IN ({policy_values('normal')}) THEN 'OFFICIAL_STATUS_CHAIN'
+            WHEN official_confirmed THEN 'SOURCE_STATUS_CONFIRMATION'
+            ELSE 'STATUS_NOT_CONFIRMED' END AS invoice_status_basis,
+       official_status_source AS invoice_status_source,
+       official_status_record_id AS invoice_status_record_id,
+       official_snapshot_loaded_at AS invoice_status_snapshot_at,
+       is_void, is_reversed,
+       linked_red_count AS linked_red_invoice_count,
+       verify_status, verify_basis,
+       verify_evidence_source, verify_evidence_record_id, verify_evidence_loaded_at, verify_input_hash,
+       tax_status_purchase, tax_flag_purchase, tax_status_te, tax_flag_te,
+       rule_version, tax_reference_version, tax_input_hash, tax_checked_at,
        occupancy_status AS occupy_status,
-      occupy_source, occupy_doc_id, occupy_request_id, occupied_at,
-      CASE WHEN occupancy_status = 'OCCUPIED' THEN concat_ws(':', occupy_source, occupy_doc_id) END AS occupied_by,
+       occupy_source, occupy_doc_id, occupy_invoice_id,
+       CASE WHEN occupy_source = 'TE' THEN occupy_doc_id END AS report_id,
+       occupy_request_id, occupied_at,
+       CASE WHEN occupancy_status = 'OCCUPIED' THEN concat_ws(':', occupy_source, occupy_doc_id) END AS occupied_by,
        CASE WHEN unusable_reasons = '' THEN 'Y' ELSE 'N' END AS usable,
-    CASE WHEN unusable_reasons_purchase = '' THEN 'Y' ELSE 'N' END AS usable_purchase,
-    CASE WHEN unusable_reasons_te = '' THEN 'Y' ELSE 'N' END AS usable_te,
-    unusable_reasons, unusable_reasons_purchase, unusable_reasons_te,
-    warnings, data_version, published_at
+       CASE WHEN unusable_reasons_purchase = '' THEN 'Y' ELSE 'N' END AS usable_purchase,
+       CASE WHEN unusable_reasons_te = '' THEN 'Y' ELSE 'N' END AS usable_te,
+       unusable_reasons, unusable_reasons_purchase, unusable_reasons_te,
+       warnings, data_version, published_at,
+       occupancy_event_id, occupancy_version,
+       posting_status, voucher_no, posting_date, approval_result, approval_time,
+       CASE WHEN invalid_status = 'VOID' THEN 'VOIDED'
+            WHEN invalid_reason_code = 'RED_REVERSED_BY_SOURCE' THEN 'RED_REVERSED'
+            WHEN posting_status = 'POSTED' THEN 'POSTED'
+            WHEN occupancy_status = 'FREE' OR (posting_status IS NULL AND invalid_status IS NULL) THEN NULL
+            ELSE 'UNKNOWN' END AS business_status,
+       invalid_status, invalid_reason_code, invalidated_at, invalid_event_id,
+       tax_results
 FROM tax_evaluated
 """
     receipt = f"""
 CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_occupy_receipt AS
-SELECT r.request_id, r.source_system, r.business_type, r.doc_id, r.voucher_no,
+SELECT r.request_id, r.source_system, r.doc_id, r.voucher_no,
        r.invoice_no, r.invoice_code, r.invoice_id, r.submitted_at,
-       r.row_status, r.result_detail, r.processed_at, r.processed_by_run_id
+       r.operation_type, r.source_event_id, r.expected_occupancy_event_id,
+       r.operation_reason_code, r.approval_result, r.approval_time, r.posting_date,
+       r.row_status, r.processed_at, r.processed_by_run_id,
+       CAST(NULL AS STRING) AS reason_code,
+       CAST(NULL AS STRING) AS reason_message,
+       CAST(NULL AS STRING) AS warning_message,
+       CAST(NULL AS STRING) AS result_occupancy_event_id
 FROM {DWS_DB}.{OCCUPY_REQUEST_TBL} r
 """
-    return {"v_invoice_precheck": precheck, "v_invoice_occupy_receipt": receipt}
-
+    item_detail = f"""
+CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_item_detail AS
+SELECT s.invoice_id AS pool_invoice_id, s.data_version,
+       item_position + 1 AS item_position,
+       item.item_name, item.unit_of_measure, item.quantity, item.unit_price,
+       item.tax_classification_code, item.tax_rate_expression,
+       item.tax_rate_decimal, item.amount_excluding_tax, item.tax_amount,
+       item.deduction_amount
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LATERAL VIEW posexplode_outer(s.items) item_table AS item_position, item
+"""
+    tax_detail = f"""
+CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_tax_detail AS
+SELECT s.invoice_id AS pool_invoice_id, s.data_version,
+       s.rule_version, s.tax_reference_version, s.tax_input_hash, s.tax_checked_at,
+       tax.track, tax.rule_no, tax.execution_status, tax.action,
+       tax.reason_code, tax.reason
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LATERAL VIEW explode_outer(s.tax_results) tax_table AS tax
+"""
+    verification_detail = f"""
+CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_verification_detail AS
+SELECT s.invoice_id AS pool_invoice_id, s.data_version, h.verify_input_hash,
+       verification_position + 1 AS verification_position,
+       verification.source_system_code, verification.source_record_id,
+       verification.status, verification.basis,
+       h.verify_evidence_source, h.verify_evidence_record_id, h.verify_evidence_loaded_at
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LATERAL VIEW posexplode_outer(h.verification_results) verification_table AS verification_position, verification
+"""
+    verification_issue = f"""
+CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_verification_issue AS
+SELECT s.invoice_id AS pool_invoice_id, s.data_version, h.verify_input_hash,
+       verification_position + 1 AS verification_position,
+       verification.source_system_code, verification.source_record_id,
+       'MISSING_SOURCE_FIELD' AS issue_type, field_name AS field_name,
+       CAST(NULL AS STRING) AS reason_code
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LATERAL VIEW posexplode_outer(h.verification_results) verification_table AS verification_position, verification
+LATERAL VIEW explode(verification.missing_source_fields) source_field_table AS field_name
+UNION ALL
+SELECT s.invoice_id AS pool_invoice_id, s.data_version, h.verify_input_hash,
+       verification_position + 1 AS verification_position,
+       verification.source_system_code, verification.source_record_id,
+       'MISSING_EVIDENCE_FIELD' AS issue_type, field_name AS field_name,
+       CAST(NULL AS STRING) AS reason_code
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LATERAL VIEW posexplode_outer(h.verification_results) verification_table AS verification_position, verification
+LATERAL VIEW explode(verification.missing_evidence_fields) evidence_field_table AS field_name
+UNION ALL
+SELECT s.invoice_id AS pool_invoice_id, s.data_version, h.verify_input_hash,
+       verification_position + 1 AS verification_position,
+       verification.source_system_code, verification.source_record_id,
+       'DIFFERENCE_FIELD' AS issue_type, field_name AS field_name,
+       CAST(NULL AS STRING) AS reason_code
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LATERAL VIEW posexplode_outer(h.verification_results) verification_table AS verification_position, verification
+LATERAL VIEW explode(verification.difference_fields) difference_field_table AS field_name
+UNION ALL
+SELECT s.invoice_id AS pool_invoice_id, s.data_version, h.verify_input_hash,
+       verification_position + 1 AS verification_position,
+       verification.source_system_code, verification.source_record_id,
+       'CONFLICT_REASON' AS issue_type, CAST(NULL AS STRING) AS field_name,
+       reason_code
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+LEFT JOIN {DWD_DB}.{DWD_INVOICE_HEADER_TBL} h ON h.invoice_id = s.invoice_id
+LATERAL VIEW posexplode_outer(h.verification_results) verification_table AS verification_position, verification
+LATERAL VIEW explode(verification.conflict_reasons) conflict_reason_table AS reason_code
+"""
+    posting_detail = f"""
+CREATE OR REPLACE VIEW {DWS_DB}.v_invoice_posting_detail AS
+SELECT s.invoice_id AS pool_invoice_id,
+       s.occupancy_event_id,
+       r.request_id AS posting_event_id,
+       r.source_system, r.doc_id, r.invoice_id, r.voucher_no, r.posting_date
+FROM {DWS_DB}.{INVOICE_SUMMARY_TBL} s
+JOIN {DWS_DB}.{OCCUPY_REQUEST_TBL} r
+  ON r.expected_occupancy_event_id = s.occupancy_event_id
+ AND r.operation_type = 'POST'
+ AND r.row_status = 'SUCCESS'
+ AND r.voucher_no IS NOT NULL
+ AND r.doc_id = s.occupy_doc_id
+WHERE s.occupancy_status = 'OCCUPIED'
+"""
+    return {
+        "v_invoice_precheck": precheck,
+        "v_invoice_occupy_receipt": receipt,
+        "v_invoice_item_detail": item_detail,
+        "v_invoice_tax_detail": tax_detail,
+        "v_invoice_verification_detail": verification_detail,
+        "v_invoice_verification_issue": verification_issue,
+        "v_invoice_posting_detail": posting_detail,
+    }
 
 for view_name, view_sql in build_wfc_read_view_sql(WFC_STATUS_POLICY).items():
     spark.sql(view_sql)
